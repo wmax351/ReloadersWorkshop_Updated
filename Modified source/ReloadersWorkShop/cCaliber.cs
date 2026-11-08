@@ -53,6 +53,21 @@ public class cCaliber : IComparable
 
 	private bool m_fIdentity;
 
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strHiddenBatchFields = "";
+
+	public string HiddenBatchFields
+	{
+		get
+		{
+			return m_strHiddenBatchFields ?? "";
+		}
+		set
+		{
+			m_strHiddenBatchFields = value ?? "";
+		}
+	}
+
 	public string CSVLine
 	{
 		get
@@ -379,6 +394,10 @@ public class cCaliber : IComparable
 			XMLDocument.CreateElement("MaxNeckDiameter", m_dMaxNeckDiameter, xmlElement);
 			XMLDocument.CreateElement("Checked", m_fChecked, xmlElement);
 			XMLDocument.CreateElement("SAAMIPDFPage", m_nSAAMIPDFPage, xmlElement);
+			if (!string.IsNullOrEmpty(m_strHiddenBatchFields))
+			{
+				XMLDocument.CreateElement("HiddenBatchFields", m_strHiddenBatchFields, xmlElement);
+			}
 		}
 	}
 
@@ -452,6 +471,9 @@ public class cCaliber : IComparable
 				break;
 			case "SAAMIPDF":
 				XMLDocument.Import(xmlNode, out m_strSAAMIPDF);
+				break;
+			case "HiddenBatchFields":
+				XMLDocument.Import(xmlNode, out m_strHiddenBatchFields);
 				break;
 			case "Checked":
 				XMLDocument.Import(xmlNode, out m_fChecked);
@@ -628,6 +650,7 @@ public class cCaliber : IComparable
 		m_strSAAMIPDF = Caliber.m_strSAAMIPDF;
 		m_fChecked = Caliber.m_fChecked;
 		m_fIdentity = Caliber.m_fIdentity;
+		m_strHiddenBatchFields = Caliber.m_strHiddenBatchFields;
 	}
 
 	public static int Comparer(cCaliber Caliber1, cCaliber Caliber2)

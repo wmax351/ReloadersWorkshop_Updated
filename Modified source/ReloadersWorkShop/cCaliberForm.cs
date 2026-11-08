@@ -157,6 +157,16 @@ public class cCaliberForm : Form
 
 	public cCaliber Caliber => m_Caliber;
 
+	private void OnBatchFieldsClicked(object sender, EventArgs e)
+	{
+		string name = string.IsNullOrEmpty(m_Caliber.Name) ? "this caliber" : m_Caliber.Name;
+		cFieldVisibilityForm cFieldVisibilityForm2 = new cFieldVisibilityForm(name, m_Caliber.HiddenBatchFields);
+		if (cFieldVisibilityForm2.ShowDialog(this) == DialogResult.OK)
+		{
+			m_Caliber.HiddenBatchFields = cFieldVisibilityForm2.HiddenFields;
+		}
+	}
+
 	public cCaliberForm(cCaliber Caliber, cDataFiles DataFiles, bool fViewOnly = false)
 	{
 		InitializeComponent();
@@ -186,6 +196,14 @@ public class cCaliberForm : Form
 		SetClientSizeCore(GeneralGroupBox.Location.X + GeneralGroupBox.Width + 10, FormCancelButton.Location.Y + FormCancelButton.Height + 20);
 		if (!m_fViewOnly)
 		{
+			Button batchFieldsButton = new Button
+			{
+				Text = "Batch Fields...",
+				Location = new Point(8, OKButton.Location.Y - 1),
+				Size = new Size(82, 25)
+			};
+			batchFieldsButton.Click += OnBatchFieldsClicked;
+			Controls.Add(batchFieldsButton);
 			FirearmTypeCombo.SelectedIndexChanged += OnFirearmTypeChanged;
 			NameTextBox.TextChanged += OnNameChanged;
 			HeadStampTextBox.TextChanged += OnHeadStampChanged;

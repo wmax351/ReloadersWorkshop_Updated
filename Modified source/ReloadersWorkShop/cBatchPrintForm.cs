@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Drawing.Text;
 using System.Windows.Forms;
 using CommonLib.Controls;
+using ReloadersWorkShop.Preferences;
 
 namespace ReloadersWorkShop;
 
@@ -185,9 +188,11 @@ public class cBatchPrintForm : Form
 	private void DrawLabel(cBatch Batch, Rectangle LabelRect, Graphics Graphics)
 	{
 		cCaliber.CurrentFirearmType = Batch.Load.FirearmType;
-		Font font = new Font("Trebuchet MS", 10f, FontStyle.Bold);
-		Font font2 = new Font("Trebuchet MS", 8f, FontStyle.Regular);
-		Font font3 = new Font("Trebuchet MS", 8f, FontStyle.Bold);
+		bool compact = PaperComboBox.SelectedIndex == (int)ePaper.Avery5444
+			|| (PaperComboBox.SelectedIndex == (int)ePaper.Avery6464 && TestShotBlanksRadioButton.Checked);
+		using Font font = new Font("Trebuchet MS", compact ? 8f : 10f, FontStyle.Bold);
+		using Font font2 = new Font("Trebuchet MS", compact ? 6.5f : 8f, FontStyle.Regular);
+		using Font font3 = new Font("Trebuchet MS", compact ? 6.5f : 8f, FontStyle.Bold);
 		if (PaperComboBox.SelectedIndex != 4)
 		{
 			Graphics.FillRectangle(Brushes.LightBlue, LabelRect.X, LabelRect.Y, LabelRect.Width, (int)((double)font.Height * 4.5));
@@ -217,18 +222,14 @@ public class cBatchPrintForm : Form
 		num = num3 - sizeF2.Width;
 		Graphics.DrawString("Bullet:", font2, Brushes.Black, num, num2);
 		num2 -= (float)(int)(Graphics.MeasureString("Bullet: ", font3).Height - sizeF2.Height);
-		s = Batch.Load.Bullet.ToWeightString();
-		if (Batch.ModifiedBullet)
-		{
-			s += " (Modified)";
-		}
+		s = FormatBulletLabel(Batch, Graphics, font3, LabelRect.Right - num3);
 		Graphics.DrawString(s, font3, Brushes.Black, num3, num2);
 		num2 += (float)font3.Height;
 		sizeF2 = Graphics.MeasureString("Powder: ", font2);
 		num = num3 - sizeF2.Width;
 		Graphics.DrawString("Powder:", font2, Brushes.Black, num, num2);
 		num2 -= (float)(int)(Graphics.MeasureString("Powder: ", font3).Height - sizeF2.Height);
-		Graphics.DrawString($"{Batch.PowderWeight:F1} gr of {Batch.Load.Powder.ToString()}", font3, Brushes.Black, num3, num2);
+		Graphics.DrawString($"{Batch.PowderWeight:F2} gr of {Batch.Load.Powder.ToString()}", font3, Brushes.Black, num3, num2);
 		num2 += (float)font3.Height;
 		sizeF2 = Graphics.MeasureString("Primer: ", font2);
 		num = num3 - sizeF2.Width;
@@ -375,6 +376,7 @@ public class cBatchPrintForm : Form
 			}
 			num2 += (float)font3.Height;
 		}
+		DrawCrimpAndExpander(Batch, LabelRect, Graphics, font2, font3, ref num2);
 		num = LabelRect.X;
 		num2 += (float)font3.Height;
 		if (PaperComboBox.SelectedIndex != 1 && ((!TestShotBlanksRadioButton.Checked && !LoadDataTestRadioButton.Checked && !BatchTestRadioButton.Checked) || (BatchTestRadioButton.Checked && Batch.BatchTest == null)))
@@ -383,30 +385,50 @@ public class cBatchPrintForm : Form
 		}
 		if (TestShotBlanksRadioButton.Checked)
 		{
-			Graphics.DrawString("Test Shots (Muzzle Vel.)", font2, Brushes.Black, num, num2);
+			bool fourColumnShots = PaperComboBox.SelectedIndex == (int)ePaper.Avery6464;
+			string heading = fourColumnShots && Batch.NumRounds > 20 ? "Test Shots 1-20 (Muzzle Vel.)" : "Test Shots (Muzzle Vel.)";
+			Graphics.DrawString(heading, font2, Brushes.Black, num, num2);
 			string text = "____________";
-			s = "Best Group: " + text;
-			sizeF2 = Graphics.MeasureString(s, font2);
-			num = (float)(LabelRect.X + LabelRect.Width) - sizeF2.Width - 10f;
-			Graphics.DrawString(s, font2, Brushes.Black, num, num2);
+			if (fourColumnShots)
+			{
+				num = LabelRect.Left + LabelRect.Width * 0.6f;
+				s = "Best Group: ";
+				Graphics.DrawString(s, font2, Brushes.Black, num, num2);
+				float lineStart = num + Graphics.MeasureString(s, font2).Width;
+				Graphics.DrawLine(Pens.Black, lineStart, num2 + font2.GetHeight(Graphics), LabelRect.Right - 4f, num2 + font2.GetHeight(Graphics));
+			}
+			else
+			{
+				s = "Best Group: " + text;
+				sizeF2 = Graphics.MeasureString(s, font2);
+				num = (float)(LabelRect.X + LabelRect.Width) - sizeF2.Width - 10f;
+				Graphics.DrawString(s, font2, Brushes.Black, num, num2);
+			}
 			num = LabelRect.X;
 			num2 += (float)font2.Height * 1.5f;
-			float num7 = num2;
-			int num8 = 1;
-			s = $"{num8:G0} {text}  ";
-			sizeF = Graphics.MeasureString(s, font2);
-			while (num + sizeF.Width < (float)(LabelRect.X + LabelRect.Width) && num8 <= Batch.NumRounds)
+			if (fourColumnShots)
 			{
-				if (num2 + sizeF.Height > (float)(LabelRect.Y + LabelRect.Height))
-				{
-					num2 = num7;
-					num += sizeF.Width;
-					continue;
-				}
-				s = $"{num8++:G0} {text}  ";
+				DrawFourColumnTestShots(Graphics, LabelRect, font2, num2, Batch.NumRounds);
+			}
+			else
+			{
+				float num7 = num2;
+				int num8 = 1;
+				s = $"{num8:G0} {text}  ";
 				sizeF = Graphics.MeasureString(s, font2);
-				Graphics.DrawString(s, font2, Brushes.Black, num, num2);
-				num2 += (float)font2.Height * 1.5f;
+				while (num + sizeF.Width < (float)(LabelRect.X + LabelRect.Width) && num8 <= Batch.NumRounds)
+				{
+					if (num2 + sizeF.Height > (float)(LabelRect.Y + LabelRect.Height))
+					{
+						num2 = num7;
+						num += sizeF.Width;
+						continue;
+					}
+					s = $"{num8++:G0} {text}  ";
+					sizeF = Graphics.MeasureString(s, font2);
+					Graphics.DrawString(s, font2, Brushes.Black, num, num2);
+					num2 += (float)font2.Height * 1.5f;
+				}
 			}
 		}
 		if (BatchTestRadioButton.Checked && Batch.BatchTest != null)
@@ -539,13 +561,84 @@ public class cBatchPrintForm : Form
 		}
 	}
 
+	private static void DrawFourColumnTestShots(Graphics graphics, Rectangle rect, Font font, float top, int rounds)
+	{
+		float columnWidth = rect.Width / 4f;
+		float rowHeight = font.GetHeight(graphics) * 1.35f;
+		for (int shot = 1; shot <= Math.Min(rounds, 20); shot++)
+		{
+			int column = (shot - 1) / 5;
+			int row = (shot - 1) % 5;
+			float x = rect.Left + column * columnWidth;
+			float y = top + row * rowHeight;
+			string number = shot.ToString() + " ";
+			graphics.DrawString(number, font, Brushes.Black, x, y);
+			float start = x + graphics.MeasureString(number, font).Width;
+			float end = rect.Left + (column + 1) * columnWidth - 4f;
+			graphics.DrawLine(Pens.Black, start, y + font.GetHeight(graphics), end, y + font.GetHeight(graphics));
+		}
+	}
+
+	private static string FormatBulletLabel(cBatch batch, Graphics graphics, Font font, float width)
+	{
+		string name = batch.Load.Bullet.ToShortString();
+		string weight = string.Format(cPreferences.StaticPreferences.FormatString(cDataFiles.eDataType.BulletWeight),
+			cDataFiles.StandardToMetric(batch.Load.Bullet.Weight, cDataFiles.eDataType.BulletWeight));
+		string suffix = ", " + weight + " " + cDataFiles.MetricString(cDataFiles.eDataType.BulletWeight)
+			+ (batch.ModifiedBullet ? " (Modified)" : "");
+		if (graphics.MeasureString(name + suffix, font).Width <= width)
+		{
+			return name + suffix;
+		}
+		while (name.Length > 0 && graphics.MeasureString(name + "..." + suffix, font).Width > width)
+		{
+			name = name.Substring(0, name.Length - 1);
+		}
+		return name.TrimEnd() + "..." + suffix;
+	}
+
+	private static void DrawCrimpAndExpander(cBatch batch, Rectangle rect, Graphics graphics, Font labelFont, Font valueFont, ref float y)
+	{
+		string unit = cDataFiles.MetricString(cDataFiles.eDataType.Dimension);
+		string crimp = batch.CrimpDiameter > 0.0
+			? $"{cDataFiles.StandardToMetric(batch.CrimpDiameter, cDataFiles.eDataType.Dimension):F3} {unit}" : "N/A";
+		string expander = batch.ExpanderDiameter > 0.0
+			? $"{cDataFiles.StandardToMetric(batch.ExpanderDiameter, cDataFiles.eDataType.Dimension):F3} {unit}" : "N/A";
+		string dieLabel = "Crimp Die: ";
+		graphics.DrawString(dieLabel, labelFont, Brushes.Black, rect.X, y);
+		float dieX = rect.X + graphics.MeasureString(dieLabel, labelFont).Width;
+		using (StringFormat format = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+		{
+			graphics.DrawString(string.IsNullOrWhiteSpace(batch.CrimpDie) ? "N/A" : batch.CrimpDie,
+				valueFont, Brushes.Black, new RectangleF(dieX, y, Math.Max(0, rect.Right - dieX), valueFont.GetHeight(graphics) * 1.2f), format);
+		}
+		y += valueFont.Height;
+		DrawLabelValue(graphics, "Crimp Diameter: ", crimp, rect.X, y, labelFont, valueFont);
+		DrawLabelValue(graphics, "Expander Diameter: ", expander, rect.X + rect.Width / 2f, y, labelFont, valueFont);
+		y += valueFont.Height;
+	}
+
+	private static void DrawLabelValue(Graphics graphics, string label, string value, float x, float y, Font labelFont, Font valueFont)
+	{
+		graphics.DrawString(label, labelFont, Brushes.Black, x, y);
+		graphics.DrawString(value, valueFont, Brushes.Black, x + graphics.MeasureString(label, labelFont).Width, y);
+	}
+
 	private void DrawLabelImage(cBatch Batch, Rectangle LabelRect)
 	{
-		Bitmap image = new Bitmap(LabelRect.Width, LabelRect.Height);
-		Graphics graphics = Graphics.FromImage(image);
-		graphics.FillRectangle(Brushes.White, LabelRect);
-		DrawLabel(Batch, LabelRect, graphics);
+		const int previewScale = 2;
+		Bitmap image = new Bitmap(LabelRect.Width * previewScale, LabelRect.Height * previewScale);
+		using (Graphics graphics = Graphics.FromImage(image))
+		{
+			graphics.Clear(Color.White);
+			graphics.ScaleTransform(previewScale, previewScale);
+			graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+			DrawLabel(Batch, LabelRect, graphics);
+		}
+		Image previous = LabelImage.Image;
+		LabelImage.SizeMode = PictureBoxSizeMode.StretchImage;
 		LabelImage.Image = image;
+		previous?.Dispose();
 	}
 
 	private Rectangle LabelRectangle()
@@ -555,7 +648,7 @@ public class cBatchPrintForm : Form
 		{
 			LabelImage.Image = new Bitmap(1920, 1080);
 		}
-		Graphics graphics = Graphics.FromImage(LabelImage.Image);
+		using Graphics graphics = Graphics.FromImage(LabelImage.Image);
 		switch ((ePaper)PaperComboBox.SelectedIndex)
 		{
 		case ePaper.Letter:
@@ -786,6 +879,14 @@ public class cBatchPrintForm : Form
 
 	private void PrintButtonClicked(object sender, EventArgs e)
 	{
+		if (m_PrintDocument.PrinterSettings.IsValid)
+		{
+			PrinterResolution resolution = SelectBestPrinterResolution(GetPrinterResolutions(m_PrintDocument.PrinterSettings));
+			if (resolution != null)
+			{
+				m_PrintDocument.DefaultPageSettings.PrinterResolution = resolution;
+			}
+		}
 		if (new PrintDialog
 		{
 			Document = m_PrintDocument,
@@ -809,6 +910,37 @@ public class cBatchPrintForm : Form
 		}
 		m_PrintDocument.Print();
 		CreatePageImage();
+	}
+
+	private static IEnumerable<PrinterResolution> GetPrinterResolutions(PrinterSettings settings)
+	{
+		foreach (PrinterResolution resolution in settings.PrinterResolutions)
+		{
+			yield return resolution;
+		}
+	}
+
+	private static PrinterResolution SelectBestPrinterResolution(IEnumerable<PrinterResolution> resolutions)
+	{
+		PrinterResolution best = null;
+		long bestPixels = 0;
+		foreach (PrinterResolution resolution in resolutions)
+		{
+			if (resolution.Kind == PrinterResolutionKind.High)
+			{
+				return resolution;
+			}
+			if (resolution.Kind == PrinterResolutionKind.Custom && resolution.X > 0 && resolution.Y > 0)
+			{
+				long pixels = (long)resolution.X * resolution.Y;
+				if (pixels > bestPixels)
+				{
+					best = resolution;
+					bestPixels = pixels;
+				}
+			}
+		}
+		return best;
 	}
 
 	private void UpdateButtons()

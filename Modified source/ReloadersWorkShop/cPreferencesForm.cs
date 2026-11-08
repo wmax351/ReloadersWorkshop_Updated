@@ -95,6 +95,8 @@ public class cPreferencesForm : Form
 
 	private CheckBox IncludeTaxShippingCheckBox;
 
+	private CheckBox IgnoreBrassCostCheckBox;
+
 	private CheckBox TrackReloadsCheckBox;
 
 	private CheckBox TrackInventoryCheckBox;
@@ -271,6 +273,7 @@ public class cPreferencesForm : Form
 		UseLastPurchaseRadioButton.Click += OnUseLastPurchaseClicked;
 		AverageCostsRadioButton.Click += OnAverageCostsClicked;
 		IncludeTaxShippingCheckBox.Click += OnIncludeTaxShippingClicked;
+		IgnoreBrassCostCheckBox.Click += OnIgnoreBrassCostClicked;
 		TaxRateTextBox.TextChanged += OnTaxRateChanged;
 		CurrencyTextBox.TextChanged += OnCurrencyChanged;
 		AutoSaveTextBox.TextChanged += OnAutoSaveChanged;
@@ -586,6 +589,15 @@ public class cPreferencesForm : Form
 			m_DataFiles.Preferences.GroupDecimals = 2;
 			SetDecimalData();
 		}
+	}
+
+	protected void OnIgnoreBrassCostClicked(object sender, EventArgs args)
+	{
+		IgnoreBrassCostCheckBox.Checked = !IgnoreBrassCostCheckBox.Checked;
+		m_DataFiles.Preferences.IgnoreBrassCost = IgnoreBrassCostCheckBox.Checked;
+		m_MainForm.InitializeSuppliesTab();
+		m_MainForm.InitializeAmmoTab();
+		m_MainForm.InitializeBatchTab();
 	}
 
 	protected void OnIncludeTaxShippingClicked(object sender, EventArgs args)
@@ -1048,11 +1060,8 @@ public class cPreferencesForm : Form
 
 	private void PopulateDataFolderGroup()
 	{
-		if (m_DataFiles.Preferences.DataFolder == null)
-		{
-			m_DataFiles.Preferences.DataFolder = m_DataFiles.GetDataPath();
-		}
-		DataFolderTextBox.Text = m_DataFiles.Preferences.DataFolder;
+		m_DataFiles.Preferences.EnforceLocalFolders();
+		DataFolderTextBox.Text = m_DataFiles.GetDataPath();
 	}
 
 	private void PopulateDataEntryGroup()
@@ -1287,6 +1296,7 @@ public class cPreferencesForm : Form
 		UseLastPurchaseRadioButton.Checked = m_DataFiles.Preferences.UseLastPurchase;
 		AverageCostsRadioButton.Checked = !m_DataFiles.Preferences.UseLastPurchase;
 		IncludeTaxShippingCheckBox.Checked = m_DataFiles.Preferences.IncludeTaxShipping;
+		IgnoreBrassCostCheckBox.Checked = m_DataFiles.Preferences.IgnoreBrassCost;
 		TaxRateTextBox.Value = m_DataFiles.Preferences.TaxRate;
 		CurrencyTextBox.Text = m_DataFiles.Preferences.Currency.ToString();
 	}
@@ -1501,6 +1511,17 @@ public class cPreferencesForm : Form
 		this.ReloadKeepDaysLabel1 = new System.Windows.Forms.Label();
 		this.ReloadKeepDaysLabel = new System.Windows.Forms.Label();
 		this.IncludeTaxShippingCheckBox = new System.Windows.Forms.CheckBox();
+		this.IgnoreBrassCostCheckBox = new System.Windows.Forms.CheckBox();
+		this.IgnoreBrassCostCheckBox.AutoCheck = false;
+		this.IgnoreBrassCostCheckBox.AutoSize = true;
+		this.IgnoreBrassCostCheckBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
+		this.IgnoreBrassCostCheckBox.ForeColor = System.Drawing.SystemColors.ControlText;
+		this.IgnoreBrassCostCheckBox.Location = new System.Drawing.Point(12, 88);
+		this.IgnoreBrassCostCheckBox.Name = "IgnoreBrassCostCheckBox";
+		this.IgnoreBrassCostCheckBox.Size = new System.Drawing.Size(120, 17);
+		this.IgnoreBrassCostCheckBox.TabIndex = 7;
+		this.IgnoreBrassCostCheckBox.Text = "Ignore Brass Cost";
+		this.IgnoreBrassCostCheckBox.UseVisualStyleBackColor = true;
 		this.TrackReloadsCheckBox = new System.Windows.Forms.CheckBox();
 		this.TrackInventoryCheckBox = new System.Windows.Forms.CheckBox();
 		this.CurrencyTextBox = new System.Windows.Forms.TextBox();
@@ -2359,6 +2380,7 @@ public class cPreferencesForm : Form
 		this.InventoryGroupBox.Controls.Add(this.ReloadKeepDaysTextBox);
 		this.InventoryGroupBox.Controls.Add(this.ReloadKeepDaysLabel);
 		this.InventoryGroupBox.Controls.Add(this.IncludeTaxShippingCheckBox);
+		this.InventoryGroupBox.Controls.Add(this.IgnoreBrassCostCheckBox);
 		this.InventoryGroupBox.Controls.Add(this.TrackReloadsCheckBox);
 		this.InventoryGroupBox.Controls.Add(this.TrackInventoryCheckBox);
 		this.InventoryGroupBox.Controls.Add(this.TaxRateTextBox);

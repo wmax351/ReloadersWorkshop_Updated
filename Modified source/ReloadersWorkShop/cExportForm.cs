@@ -13,7 +13,7 @@ public class cExportForm : Form
 {
 	private cDataFiles m_DataFiles;
 
-	private string m_strFilePath = $"C:\\Users\\Public\\{Application.ProductName}\\Exported Data\\RWData.csv";
+	private string m_strFilePath = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data", "Exported Data", "RWData.csv");
 
 	private bool m_fDev;
 

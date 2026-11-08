@@ -353,7 +353,7 @@ public class cDataFiles
 			{
 				num += SupplyCostEach(Batch.Load.Powder) * Batch.PowderWeight;
 			}
-			if (Batch.Load.Case != null)
+			if (Batch.Load.Case != null && !Preferences.IgnoreBrassCost)
 			{
 				num += SupplyCostEach(Batch.Load.Case) / (double)(Batch.TimesFired + 1);
 			}
@@ -1051,28 +1051,11 @@ public class cDataFiles
 
 	public string GetDataPath()
 	{
-		string text = $"c:\\Users\\Public\\{Application.ProductName}";
+		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		Directory.CreateDirectory(text);
 		Preferences.DataFolder = text;
-		if (File.Exists(text + "\\ReloadersWorkShop.rwd"))
-		{
-			Preferences.TempDataFolder = text;
-			return text;
-		}
-		string text2 = string.Format(Environment.GetFolderPath(Environment.SpecialFolder.Personal) + "\\{0}", Application.ProductName);
-		if (File.Exists(text2 + "\\ReloadersWorkShop.rwd"))
-		{
-			Preferences.TempDataFolder = text2;
-			return text2;
-		}
-		if (string.IsNullOrEmpty(Preferences.DataFolder))
-		{
-			if (string.IsNullOrEmpty(Preferences.TempDataFolder))
-			{
-				Preferences.OldDataFolder = Preferences.TempDataFolder;
-			}
-			Preferences.DataFolder = Preferences.OldDataFolder;
-		}
-		return Preferences.DataFolder;
+		Preferences.TempDataFolder = text;
+		return text;
 	}
 
 	public double GetFirearmTotalCost(cFirearm Firearm)
@@ -1119,7 +1102,7 @@ public class cDataFiles
 
 	public string GetSAAMIPath()
 	{
-		return $"c:\\Users\\Public\\{Application.ProductName}\\SAAMI";
+		return Path.Combine(GetDataPath(), "SAAMI");
 	}
 
 	public cSupplyList GetSupplyList()

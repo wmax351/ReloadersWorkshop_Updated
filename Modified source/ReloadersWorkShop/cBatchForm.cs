@@ -8,7 +8,7 @@ using ReloadersWorkShop.Preferences;
 
 namespace ReloadersWorkShop;
 
-public class cBatchForm : Form
+public partial class cBatchForm : Form
 {
 	private const string cm_strNumRoundsToolTip = "Number of rounds to be loaded.";
 
@@ -231,6 +231,7 @@ public class cBatchForm : Form
 		Cursor = Cursors.WaitCursor;
 		InitializeComponent();
 		InitializeNotesEditor();
+		InitializeExtraFields();
 		m_DataFiles = DataFiles;
 		m_eFirearmType = eFirearmType;
 		m_fViewOnly = fViewOnly;
@@ -272,6 +273,7 @@ public class cBatchForm : Form
 		SetClientSizeCore(LoadDataGroupBox.Location.X + LoadDataGroupBox.Width + 10, BatchCancelButton.Location.Y + BatchCancelButton.Height + 20);
 		Initialize();
 		SetStaticToolTips();
+		FinishExtraFields();
 		m_fInitialized = true;
 		Cursor = Cursors.Default;
 	}
@@ -344,6 +346,7 @@ public class cBatchForm : Form
 		m_Batch.BatchID = result;
 		m_Batch.UserID = UserIDTextBox.Value;
 		m_Batch.Notes = NotesTextBox.Text;
+		GetExtraFieldData();
 		m_Batch.DateLoaded = BatchDateTimePicker.Value;
 		m_Batch.NumRounds = NumRoundsTextBox.Value;
 		m_Batch.CaseTrimLength = cDataFiles.MetricToStandard(CaseTrimLengthTextBox.Value, cDataFiles.eDataType.Dimension);
@@ -610,6 +613,7 @@ public class cBatchForm : Form
 			}
 		}
 		PopulateBulletCombo();
+		ApplyFieldVisibility();
 	}
 
 	private void OnCaseTrimLengthTextChanged(object sender, EventArgs e)
@@ -816,7 +820,10 @@ public class cBatchForm : Form
 		if (m_Batch.Load == null || (m_fInitialized && !m_fPopulating && !m_BatchLoadListView.Populating))
 		{
 			SetBatchData();
+			SetBatchData();
 			PopulateChargeCombo();
+			ApplyFieldVisibility();
+			if (m_fAdd)
 			if (m_fAdd)
 			{
 				OCWCheckBox.Checked = false;
@@ -1057,6 +1064,7 @@ public class cBatchForm : Form
 		BatchIDLabel.Text = m_Batch.BatchIDString;
 		UserIDTextBox.Value = (string.IsNullOrEmpty(m_Batch.UserID) ? "" : m_Batch.UserID);
 		NotesTextBox.Text = m_Batch.Notes;
+		PopulateExtraFieldData();
 		BatchDateTimePicker.Value = m_Batch.DateLoaded;
 		NumRoundsTextBox.Value = m_Batch.NumRounds;
 		if (m_Batch.Load != null && m_Batch.Load.Caliber != null)
@@ -1656,6 +1664,7 @@ public class cBatchForm : Form
 		cDataFiles.SetInputParameters(NeckSizeTextBox, cDataFiles.eDataType.Dimension);
 		cDataFiles.SetInputParameters(NeckWallTextBox, cDataFiles.eDataType.Dimension);
 		cDataFiles.SetInputParameters(JumpTextBox, cDataFiles.eDataType.Dimension);
+		SetExtraFieldInputParameters();
 	}
 
 	private void SetNeckTension()

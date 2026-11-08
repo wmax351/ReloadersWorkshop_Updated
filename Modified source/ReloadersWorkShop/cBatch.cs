@@ -11,6 +11,66 @@ public class cBatch : IComparable
 
 	private string m_strUserID = "";
 
+	public enum eCrimpType
+	{
+		None,
+		Taper,
+		Roll,
+		Profile,
+		Factory
+	}
+
+	[System.Runtime.Serialization.OptionalField]
+	private eCrimpType m_eCrimpType;
+
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strCrimpDie = "";
+
+	[System.Runtime.Serialization.OptionalField]
+	private double m_dCrimpDiameter;
+
+	[System.Runtime.Serialization.OptionalField]
+	private double m_dBaseToShoulder;
+
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fOldPrimers;
+
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fOldPowder;
+
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strExpanderType = "";
+
+	[System.Runtime.Serialization.OptionalField]
+	private double m_dExpanderDiameter;
+
+	public string ExpanderType
+	{
+		get
+		{
+			return m_strExpanderType ?? "";
+		}
+		set
+		{
+			m_strExpanderType = value ?? "";
+		}
+	}
+
+	public double ExpanderDiameter
+	{
+		get
+		{
+			return m_dExpanderDiameter;
+		}
+		set
+		{
+			m_dExpanderDiameter = value;
+		}
+	}
+
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strCaseLube = "";
+
 	[System.Runtime.Serialization.OptionalField]
 	private string m_strNotes = "";
 
@@ -532,6 +592,90 @@ public class cBatch : IComparable
 		}
 	}
 
+	public eCrimpType CrimpType
+	{
+		get
+		{
+			return m_eCrimpType;
+		}
+		set
+		{
+			m_eCrimpType = value;
+		}
+	}
+
+	public string CrimpDie
+	{
+		get
+		{
+			return m_strCrimpDie ?? "";
+		}
+		set
+		{
+			m_strCrimpDie = value ?? "";
+		}
+	}
+
+	public double CrimpDiameter
+	{
+		get
+		{
+			return m_dCrimpDiameter;
+		}
+		set
+		{
+			m_dCrimpDiameter = value;
+		}
+	}
+
+	public double BaseToShoulder
+	{
+		get
+		{
+			return m_dBaseToShoulder;
+		}
+		set
+		{
+			m_dBaseToShoulder = value;
+		}
+	}
+
+	public bool OldPrimers
+	{
+		get
+		{
+			return m_fOldPrimers;
+		}
+		set
+		{
+			m_fOldPrimers = value;
+		}
+	}
+
+	public bool OldPowder
+	{
+		get
+		{
+			return m_fOldPowder;
+		}
+		set
+		{
+			m_fOldPowder = value;
+		}
+	}
+
+	public string CaseLube
+	{
+		get
+		{
+			return m_strCaseLube ?? "";
+		}
+		set
+		{
+			m_strCaseLube = value ?? "";
+		}
+	}
+
 	public static string ExportName => "Batch";
 
 	public cBatch()
@@ -576,6 +720,15 @@ public class cBatch : IComparable
 		m_nOCWBatchID = Batch.m_nOCWBatchID;
 		m_strUserID = Batch.m_strUserID;
 		m_strNotes = Batch.m_strNotes;
+		m_eCrimpType = Batch.m_eCrimpType;
+		m_strCrimpDie = Batch.m_strCrimpDie;
+		m_dCrimpDiameter = Batch.m_dCrimpDiameter;
+		m_dBaseToShoulder = Batch.m_dBaseToShoulder;
+		m_fOldPrimers = Batch.m_fOldPrimers;
+		m_fOldPowder = Batch.m_fOldPowder;
+		m_strCaseLube = Batch.m_strCaseLube;
+		m_strExpanderType = Batch.m_strExpanderType;
+		m_dExpanderDiameter = Batch.m_dExpanderDiameter;
 		m_DateLoaded = new DateTime(Batch.DateLoaded.Ticks);
 		m_dPowderWeight = Batch.m_dPowderWeight;
 		m_nNumRounds = Batch.m_nNumRounds;
@@ -722,6 +875,15 @@ public class cBatch : IComparable
 		XMLDocument.CreateElement("ModifiedBullet", m_fModifiedBullet, xmlElement);
 		XMLDocument.CreateElement("JumpSet", m_fJumpSet, xmlElement);
 		XMLDocument.CreateElement("Jump", m_dJump, xmlElement);
+		XMLDocument.CreateElement("CrimpType", (int)m_eCrimpType, xmlElement);
+		XMLDocument.CreateElement("CrimpDie", CrimpDie, xmlElement);
+		XMLDocument.CreateElement("CrimpDiameter", m_dCrimpDiameter, xmlElement);
+		XMLDocument.CreateElement("BaseToShoulder", m_dBaseToShoulder, xmlElement);
+		XMLDocument.CreateElement("OldPrimers", m_fOldPrimers, xmlElement);
+		XMLDocument.CreateElement("OldPowder", m_fOldPowder, xmlElement);
+		XMLDocument.CreateElement("CaseLube", CaseLube, xmlElement);
+		XMLDocument.CreateElement("ExpanderType", ExpanderType, xmlElement);
+		XMLDocument.CreateElement("ExpanderDiameter", m_dExpanderDiameter, xmlElement);
 		XMLDocument.CreateElement("Archived", m_fArchive, xmlElement);
 		XMLDocument.CreateElement("TrackInventory", m_fTrackInventory, xmlElement);
 		XMLDocument.CreateElement("Checked", m_fChecked, xmlElement);
@@ -809,6 +971,36 @@ public class cBatch : IComparable
 				break;
 			case "Jump":
 				XMLDocument.Import(xmlNode, out m_dJump);
+				break;
+			case "CrimpType":
+			{
+				XMLDocument.Import(xmlNode, out int value);
+				m_eCrimpType = (eCrimpType)value;
+				break;
+			}
+			case "CrimpDie":
+				XMLDocument.Import(xmlNode, out m_strCrimpDie);
+				break;
+			case "CrimpDiameter":
+				XMLDocument.Import(xmlNode, out m_dCrimpDiameter);
+				break;
+			case "BaseToShoulder":
+				XMLDocument.Import(xmlNode, out m_dBaseToShoulder);
+				break;
+			case "OldPrimers":
+				XMLDocument.Import(xmlNode, out m_fOldPrimers);
+				break;
+			case "OldPowder":
+				XMLDocument.Import(xmlNode, out m_fOldPowder);
+				break;
+			case "ExpanderType":
+				XMLDocument.Import(xmlNode, out m_strExpanderType);
+				break;
+			case "ExpanderDiameter":
+				XMLDocument.Import(xmlNode, out m_dExpanderDiameter);
+				break;
+			case "CaseLube":
+				XMLDocument.Import(xmlNode, out m_strCaseLube);
 				break;
 			case "Archived":
 				XMLDocument.Import(xmlNode, out m_fArchive);

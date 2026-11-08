@@ -402,6 +402,21 @@ public class cPreferences
 
 	private bool m_fIncludeTaxShipping;
 
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fIgnoreBrassCost;
+
+	public bool IgnoreBrassCost
+	{
+		get
+		{
+			return m_fIgnoreBrassCost;
+		}
+		set
+		{
+			m_fIgnoreBrassCost = value;
+		}
+	}
+
 	private double m_dTaxRate;
 
 	private cLoad m_LastLoad;
@@ -3544,11 +3559,9 @@ public class cPreferences
 
 	public cPreferences()
 	{
-		BackupFolder = Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments);
-		BackupFolder = Directory.GetParent(BackupFolder).ToString();
-		ShareFilePath = BackupFolder;
-		BackupFolder = Path.Combine(BackupFolder, $"{Application.ProductName}\\Backup");
-		ShareFilePath = Path.Combine(ShareFilePath, $"{Application.ProductName}\\Share");
+		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		BackupFolder = Path.Combine(text, "Backup");
+		ShareFilePath = Path.Combine(text, "Share");
 	}
 
 	public void Deserialize(BinaryFormatter Formatter, Stream Stream)
@@ -3564,6 +3577,31 @@ public class cPreferences
 		if (BallisticsData == null)
 		{
 			BallisticsData = new cBallistics();
+		}
+		sm_StaticPreferences.EnforceLocalFolders();
+	}
+
+	public void EnforceLocalFolders()
+	{
+		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		if (string.IsNullOrEmpty(m_strBackupFolder) || m_strBackupFolder.IndexOf("\\Users\\", StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			m_strBackupFolder = Path.Combine(text, "Backup");
+		}
+		if (string.IsNullOrEmpty(m_strShareFilePath) || m_strShareFilePath.StartsWith(".") || m_strShareFilePath.IndexOf("\\Users\\", StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			m_strShareFilePath = Path.Combine(text, "Share");
+		}
+		m_strDataFolder = text;
+		m_strTempDataFolder = text;
+		m_strOldDataFolder = text;
+		try
+		{
+			Directory.CreateDirectory(m_strBackupFolder);
+			Directory.CreateDirectory(m_strShareFilePath);
+		}
+		catch
+		{
 		}
 	}
 
@@ -3710,6 +3748,7 @@ public class cPreferences
 		XMLDocument.CreateElement("UseLastPurchase", m_fUseLastPurchase, xmlElement);
 		XMLDocument.CreateElement("IncludeTaxShipping", m_fIncludeTaxShipping, xmlElement);
 		XMLDocument.CreateElement("TaxRate", m_dTaxRate, xmlElement);
+		XMLDocument.CreateElement("IgnoreBrassCost", m_fIgnoreBrassCost, xmlElement);
 		XMLDocument.CreateElement("MetricAltitudes", m_fMetricAltitudes, xmlElement);
 		XMLDocument.CreateElement("MetricPressures", m_fMetricPressures, xmlElement);
 		XMLDocument.CreateElement("MetricTemperatures", m_fMetricTemperatures, xmlElement);
@@ -3804,6 +3843,7 @@ public class cPreferences
 		XMLDocument.CreateElement("UseLastPurchase", m_fUseLastPurchase, xmlElement);
 		XMLDocument.CreateElement("IncludeTaxShipping", m_fIncludeTaxShipping, xmlElement);
 		XMLDocument.CreateElement("TaxRate", m_dTaxRate, xmlElement);
+		XMLDocument.CreateElement("IgnoreBrassCost", m_fIgnoreBrassCost, xmlElement);
 		XMLDocument.CreateElement("LoadDataSortColumn", m_nLoadDataSortColumn, xmlElement);
 		XMLDocument.CreateElement("LoadDataSortOrder", m_LoadDataSortOrder, xmlElement);
 		XMLDocument.CreateElement("ManufacturerSortColumn", m_nManufacturerSortColumn, xmlElement);
@@ -3936,6 +3976,12 @@ public class cPreferences
 				if (!fCountOnly)
 				{
 					XMLDocument.Import(xmlNode, out m_fIncludeTaxShipping);
+				}
+				break;
+			case "IgnoreBrassCost":
+				if (!fCountOnly)
+				{
+					XMLDocument.Import(xmlNode, out m_fIgnoreBrassCost);
 				}
 				break;
 			case "TaxRate":

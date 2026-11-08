@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Windows.Forms;
@@ -83,16 +84,59 @@ public class cCostAnalysisPreviewDialog : PrintPreviewDialog
 		else
 		{
 			Location = m_DataFiles.Preferences.CostAnalysisPreviewLocation;
-			ClientSize = m_DataFiles.Preferences.CostAnalysisPreviewSize;
+			Size savedSize = m_DataFiles.Preferences.CostAnalysisPreviewSize;
+			Rectangle workingArea = Screen.FromPoint(Location).WorkingArea;
+			ClientSize = new Size(
+				Math.Min(workingArea.Width, Math.Max(800, savedSize.Width)),
+				Math.Min(workingArea.Height, Math.Max(700, savedSize.Height)));
 		}
 		Text = $"{Application.ProductName} Cost Analysis - Print Preview";
 		PrintDocument printDocument = new PrintDocument();
+		PaperSize paper = SelectReportPaperSize(printDocument.DefaultPageSettings.PaperSize, EnumeratePaperSizes(printDocument.PrinterSettings));
+		if (paper != null)
+		{
+			printDocument.DefaultPageSettings.PaperSize = paper;
+		}
+		else
+		{
+			MessageBox.Show("The printer's default paper is too small for the cost analysis, and it does not offer Letter or A4 paper. Change the Windows default printer or its paper size before printing.", "Cost Analysis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+		}
 		printDocument.PrintPage += OnPrintPage;
 		Document = printDocument;
 		UseAntiAlias = true;
+		PrintPreviewControl.AutoZoom = true;
 		PopulateSupplyList();
 		ResetPrintedFlag();
 		m_fInitialized = true;
+	}
+
+	private static IEnumerable<PaperSize> EnumeratePaperSizes(PrinterSettings settings)
+	{
+		foreach (PaperSize paper in settings.PaperSizes)
+		{
+			yield return paper;
+		}
+	}
+
+	private static PaperSize SelectReportPaperSize(PaperSize current, IEnumerable<PaperSize> available)
+	{
+		if (Math.Min(current.Width, current.Height) >= 800 && Math.Max(current.Width, current.Height) >= 1000)
+		{
+			return current;
+		}
+		PaperSize a4 = null;
+		foreach (PaperSize paper in available)
+		{
+			if (paper.Kind == PaperKind.Letter)
+			{
+				return paper;
+			}
+			if (paper.Kind == PaperKind.A4)
+			{
+				a4 = paper;
+			}
+		}
+		return a4;
 	}
 
 	private float DrawOverview(float nStartY, Rectangle PageRect, PrintPageEventArgs e)
@@ -979,11 +1023,11 @@ public class cCostAnalysisPreviewDialog : PrintPreviewDialog
 		base.OnResize(e);
 		if (m_fInitialized)
 		{
-			m_DataFiles.Preferences.ShoppingListPreviewMaximized = WindowState == FormWindowState.Maximized;
-			if (!m_DataFiles.Preferences.ShoppingListPreviewMaximized)
+			m_DataFiles.Preferences.CostAnalysisPreviewMaximized = WindowState == FormWindowState.Maximized;
+			if (WindowState == FormWindowState.Normal)
 			{
-				m_DataFiles.Preferences.ShoppingListPreviewLocation = Location;
-				m_DataFiles.Preferences.ShoppingListPreviewSize = ClientSize;
+				m_DataFiles.Preferences.CostAnalysisPreviewLocation = Location;
+				m_DataFiles.Preferences.CostAnalysisPreviewSize = ClientSize;
 			}
 		}
 	}

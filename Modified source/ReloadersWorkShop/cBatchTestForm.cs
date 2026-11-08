@@ -691,15 +691,22 @@ public class cBatchTestForm : Form
 
 	private void InitializeVelocityEditor()
 	{
-		NotesTextBox.Location = new Point(10, 125);
-		NotesTextBox.Size = new Size(250, 107);
-		MeanVelocityLabel = new Label { Text = "Mean:", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(9, 101) };
-		StdDevLabel = new Label { Text = "SD:", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(96, 101) };
-		ExtremeSpreadLabel = new Label { Text = "ES:", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(165, 101) };
+		foreach (Control control in groupBox2.Controls)
+		{
+			if (control is Label && control.Text == "Notes:")
+			{
+				control.Location = new Point(10, 124);
+			}
+		}
+		NotesTextBox.Location = new Point(10, 140);
+		NotesTextBox.Size = new Size(250, 92);
+		MeanVelocityLabel = new Label { Text = "Mean (" + cDataFiles.MetricString(cDataFiles.eDataType.Velocity) + "):", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(9, 101) };
+		StdDevLabel = new Label { Text = "SD:", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(122, 101) };
+		ExtremeSpreadLabel = new Label { Text = "ES:", AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(190, 101) };
 		VelocityUnitLabel = new Label { Text = cDataFiles.MetricString(cDataFiles.eDataType.Velocity), AutoSize = true, Font = new Font("Microsoft Sans Serif", 7.8f), ForeColor = SystemColors.ControlText, Location = new Point(226, 101) };
-		MeanVelocityTextBox = new cIntegerValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(44, 97), Size = new Size(42, 20), MaxLength = 4, MinValue = 0, MaxValue = 9999, Required = false, TabIndex = 6 };
-		StdDevTextBox = new cDoubleValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(118, 97), Size = new Size(42, 20), MaxLength = 5, MinValue = 0.0, MaxValue = 9999.0, NumDecimals = 1, ZeroAllowed = true, TabIndex = 7 };
-		ExtremeSpreadTextBox = new cIntegerValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(184, 97), Size = new Size(40, 20), MaxLength = 4, MinValue = 0, MaxValue = 9999, Required = false, TabIndex = 8 };
+		MeanVelocityTextBox = new cIntegerValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(76, 97), Size = new Size(42, 20), MaxLength = 4, MinValue = 0, MaxValue = 9999, Required = false, TabIndex = 6 };
+		StdDevTextBox = new cDoubleValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(146, 97), Size = new Size(40, 20), MaxLength = 5, MinValue = 0.0, MaxValue = 9999.0, NumDecimals = 1, ZeroAllowed = true, TabIndex = 7 };
+		ExtremeSpreadTextBox = new cIntegerValueTextBox { Font = new Font("Microsoft Sans Serif", 8.25f), Location = new Point(214, 97), Size = new Size(42, 20), MaxLength = 4, MinValue = 0, MaxValue = 9999, Required = false, TabIndex = 8 };
 		MeanVelocityTextBox.ToolTip = "Average muzzle velocity. Calculated from the shot data if velocities were entered there.";
 		StdDevTextBox.ToolTip = "Standard deviation of muzzle velocity. Calculated from the shot data if velocities were entered there.";
 		ExtremeSpreadTextBox.ToolTip = "Extreme spread (highest minus lowest velocity). Calculated from the shot data if velocities were entered there.";
@@ -709,7 +716,6 @@ public class cBatchTestForm : Form
 		groupBox2.Controls.Add(StdDevTextBox);
 		groupBox2.Controls.Add(ExtremeSpreadLabel);
 		groupBox2.Controls.Add(ExtremeSpreadTextBox);
-		groupBox2.Controls.Add(VelocityUnitLabel);
 		if (!m_fViewOnly && !m_BatchTest.Batch.Archived)
 		{
 			MeanVelocityTextBox.TextChanged += OnManualVelocityChanged;
