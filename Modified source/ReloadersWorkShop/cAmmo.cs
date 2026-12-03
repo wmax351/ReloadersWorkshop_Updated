@@ -24,6 +24,11 @@ public class cAmmo : cSupply, IComparable
 
 	private cAmmoTestList m_TestList = new cAmmoTestList();
 
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fArchived;
+
+	public bool Archived { get => m_fArchived; set => m_fArchived = value; }
+
 	public override string CSVLine => string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(string.Concat(base.CSVLine + m_strPartNumber, ","), m_strType), ","), m_Caliber.Name), ","), m_nBatchID.ToString()), ","), m_fReload ? "Yes," : "-,"), m_dBulletDiameter.ToString()), ","), m_dBulletWeight.ToString()), ","), m_dBallisticCoefficient.ToString());
 
 	public static string CSVLineHeader => "Manufacturer,Part Number,Type,Batch ID,Reload?,Caliber,Bullet Diameter,Bullet Weight,Ballistic Coefficient";
@@ -170,6 +175,7 @@ public class cAmmo : cSupply, IComparable
 			XMLDocument.CreateElement("BulletDiameter", m_dBulletDiameter, xmlElement);
 			XMLDocument.CreateElement("BulletWeight", m_dBulletWeight, xmlElement);
 			XMLDocument.CreateElement("BallisticCoefficient", m_dBallisticCoefficient, xmlElement);
+			XMLDocument.CreateElement("Archived", m_fArchived, xmlElement);
 			m_TestList.Export(XMLDocument, xmlElement);
 		}
 	}
@@ -205,9 +211,15 @@ public class cAmmo : cSupply, IComparable
 			case "BallisticCoefficient":
 				XMLDocument.Import(xmlNode, out m_dBallisticCoefficient);
 				break;
+			case "Archived":
+				XMLDocument.Import(xmlNode, out m_fArchived);
+				break;
 			case "AmmoTests":
 			case "AmmoTestList":
-				m_TestList.Import(XMLDocument, xmlNode, DataFiles, this);
+				if (XMLDocument.ImportAmmoTests)
+				{
+					m_TestList.Import(XMLDocument, xmlNode, DataFiles, this);
+				}
 				break;
 			}
 		}
@@ -284,6 +296,7 @@ public class cAmmo : cSupply, IComparable
 		m_dBallisticCoefficient = Ammo.m_dBallisticCoefficient;
 		m_dBulletDiameter = Ammo.m_dBulletDiameter;
 		m_dBulletWeight = Ammo.m_dBulletWeight;
+		m_fArchived = Ammo.m_fArchived;
 		m_TestList = new cAmmoTestList(Ammo.m_TestList);
 	}
 

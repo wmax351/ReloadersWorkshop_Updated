@@ -222,21 +222,15 @@ public class cScope : cGear
 
 	public override void Export(cRWXMLDocument XMLDocument, XmlElement XMLParentElement, bool fIdentityOnly = false)
 	{
-		string exportName = ExportName;
-		if (fIdentityOnly)
-		{
-			exportName += "Identity";
-		}
-		XmlElement xmlElement = XMLDocument.CreateElement(ExportName, XMLParentElement);
-		base.Export(XMLDocument, xmlElement, fIdentityOnly);
+		base.Export(XMLDocument, XMLParentElement, fIdentityOnly);
 		if (!fIdentityOnly)
 		{
-			XMLDocument.CreateElement("Power", m_strPower, xmlElement);
-			XMLDocument.CreateElement("Objective", m_strObjective, xmlElement);
-			XMLDocument.CreateElement("TubeSize", m_nTubeSize.ToString(), xmlElement);
-			XMLDocument.CreateElement("TubeMeasurement", m_eTubeMeasurement, xmlElement);
-			XMLDocument.CreateElement("TurretClick", m_dTurretClick, xmlElement);
-			XMLDocument.CreateElement("TurretType", m_eTurretType, xmlElement);
+			XMLDocument.CreateElement("Power", m_strPower, XMLParentElement);
+			XMLDocument.CreateElement("Objective", m_strObjective, XMLParentElement);
+			XMLDocument.CreateElement("TubeSize", m_nTubeSize.ToString(), XMLParentElement);
+			XMLDocument.CreateElement("TubeMeasurement", m_eTubeMeasurement, XMLParentElement);
+			XMLDocument.CreateElement("TurretClick", m_dTurretClick, XMLParentElement);
+			XMLDocument.CreateElement("TurretType", m_eTurretType, XMLParentElement);
 		}
 	}
 

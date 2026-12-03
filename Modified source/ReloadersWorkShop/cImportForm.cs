@@ -33,11 +33,11 @@ public class cImportForm : Form
 
 	private Label label3;
 
-	private Label BatchCountLabel;
+	private CheckBox BatchCountCheckBox;
 
 	private Label ChargeCountLabel;
 
-	private Label LoadCountLabel;
+	private CheckBox LoadCountCheckBox;
 
 	private GroupBox groupBox6;
 
@@ -89,6 +89,8 @@ public class cImportForm : Form
 
 	private CheckBox TransactionCountCheckBox;
 
+	private CheckBox ToolCountCheckBox;
+
 	public cImportForm(cRWXMLDocument XMLDocument)
 	{
 		InitializeComponent();
@@ -97,6 +99,19 @@ public class cImportForm : Form
 		DifferencesOnlyCheckBox.Click += OnOptionClicked;
 		ImportAllCheckBox.Click += OnOptionClicked;
 		ResetAllDataCheckBox.Click += OnOptionClicked;
+		foreach (CheckBox checkBox in new[]
+		{
+			AmmoCountCheckBox, AmmoTestCountCheckBox, BulletCaliberCountCheckBox, BulletCountCheckBox,
+			CaliberCountCheckBox, ManufacturerCountCheckBox, AccessoryCountCheckBox, FirearmCountCheckBox,
+			FirearmBulletCountCheckBox, FirearmCaliberCountCheckBox, CaseCountCheckBox, PowderCountCheckBox,
+			PrimerCountCheckBox, TransactionCountCheckBox, ToolCountCheckBox, LoadCountCheckBox,
+			BatchCountCheckBox, UpdatePreferencesCheckBox, ResetPreferencesCheckBox
+		})
+		{
+			checkBox.Click += OnOptionClicked;
+		}
+		OKButton.DialogResult = DialogResult.None;
+		OKButton.Click += OnImportClicked;
 		PopulateDataFileContents();
 		UpdateButtons();
 	}
@@ -121,7 +136,7 @@ public class cImportForm : Form
 		FileNameLabel.Text = Path.GetFileName(m_XMLDocument.FilePath);
 		FileContentsLabel.Text = "(" + m_XMLDocument.FileDescription + ")";
 		SetContentLabel(AmmoCountCheckBox, "Ammo Record", m_XMLDocument.AmmoCount, m_XMLDocument.AmmoNewCount, m_XMLDocument.AmmoUpdateCount);
-		SetContentLabel(AmmoTestCountCheckBox, "Ammo Test", m_XMLDocument.AmmoTestCount, m_XMLDocument.AmmoTestNewCount, m_XMLDocument.AmmoTestUpdateCount);
+		SetFileCount(AmmoTestCountCheckBox, "Ammo Test", m_XMLDocument.AmmoTestCount);
 		SetContentLabel(CaliberCountCheckBox, "Caliber", m_XMLDocument.CaliberCount, m_XMLDocument.CaliberNewCount, m_XMLDocument.CaliberUpdateCount);
 		SetContentLabel(ManufacturerCountCheckBox, "Manufacturer", m_XMLDocument.ManufacturerCount, m_XMLDocument.ManufacturerNewCount, m_XMLDocument.ManufacturerUpdateCount);
 		SetContentLabel(BulletCountCheckBox, "Bullet", m_XMLDocument.BulletCount, m_XMLDocument.BulletNewCount, m_XMLDocument.BulletUpdateCount);
@@ -133,6 +148,26 @@ public class cImportForm : Form
 		SetContentLabel(FirearmCaliberCountCheckBox, "Firearm Caliber", m_XMLDocument.FirearmCaliberCount, m_XMLDocument.FirearmCaliberNewCount, m_XMLDocument.FirearmCaliberUpdateCount);
 		SetContentLabel(FirearmBulletCountCheckBox, "Firearm Bullet", m_XMLDocument.FirearmBulletCount, m_XMLDocument.FirearmBulletNewCount, m_XMLDocument.FirearmBulletUpdateCount);
 		SetContentLabel(AccessoryCountCheckBox, "Firearm Accessory", m_XMLDocument.AccessoryCount, m_XMLDocument.AccessoryNewCount, m_XMLDocument.AccessoryUpdateCount);
+		SetContentLabel(ToolCountCheckBox, "Tool", m_XMLDocument.ToolCount, m_XMLDocument.ToolNewCount, m_XMLDocument.ToolUpdateCount);
+		SetFileCount(LoadCountCheckBox, "Load", m_XMLDocument.LoadCount);
+		SetFileCount(BatchCountCheckBox, "Batch", m_XMLDocument.BatchCount);
+		SetFileCount(TransactionCountCheckBox, "Transaction", m_XMLDocument.TransactionCount);
+		ChargeCountLabel.Text = $"{m_XMLDocument.ChargeCount:N0} Charges in File";
+		label3.Text = $"{m_XMLDocument.BatchTestCount:N0} Batch Tests in File";
+	}
+
+	private void SetFileCount(CheckBox CountCheckBox, string strData, int nCount)
+	{
+		CountCheckBox.Text = $"{nCount:N0} {strData}{(nCount == 1 ? "" : "s")} in File";
+		CountCheckBox.Enabled = nCount > 0 && !ResetAllDataCheckBox.Checked && !ImportAllCheckBox.Checked;
+		if (ResetAllDataCheckBox.Checked || ImportAllCheckBox.Checked)
+		{
+			CountCheckBox.Checked = nCount > 0;
+		}
+		else if (nCount == 0)
+		{
+			CountCheckBox.Checked = false;
+		}
 	}
 
 	private void SetContentLabel(CheckBox CountCheckBox, string strData, int nCount, int nNewCount, int nUpdateCount)
@@ -161,9 +196,9 @@ public class cImportForm : Form
 		CountCheckBox.Enabled = (nNewCount != 0 || nUpdateCount != 0) && !ResetAllDataCheckBox.Checked && !ImportAllCheckBox.Checked;
 		if (ResetAllDataCheckBox.Checked || ImportAllCheckBox.Checked)
 		{
-			CountCheckBox.Checked = nNewCount != 0 || nUpdateCount != 0;
+			CountCheckBox.Checked = ResetAllDataCheckBox.Checked ? nCount != 0 : nNewCount != 0 || nUpdateCount != 0;
 		}
-		if (nNewCount == 0 && nUpdateCount == 0)
+		else if (nNewCount == 0 && nUpdateCount == 0)
 		{
 			CountCheckBox.Checked = false;
 		}
@@ -176,13 +211,13 @@ public class cImportForm : Form
 		{
 			AmmoCountCheckBox.Checked = m_XMLDocument.AmmoUpdateCount > 0 || m_XMLDocument.AmmoNewCount > 0;
 			AmmoCountCheckBox.Enabled = false;
-			AmmoTestCountCheckBox.Checked = m_XMLDocument.AmmoTestUpdateCount > 0 || m_XMLDocument.AmmoTestNewCount > 0;
+			AmmoTestCountCheckBox.Checked = m_XMLDocument.AmmoTestCount > 0;
 			AmmoTestCountCheckBox.Enabled = false;
 		}
 		else
 		{
 			AmmoCountCheckBox.Enabled = m_XMLDocument.AmmoUpdateCount > 0 || m_XMLDocument.AmmoNewCount > 0;
-			AmmoTestCountCheckBox.Enabled = m_XMLDocument.AmmoTestUpdateCount > 0 || m_XMLDocument.AmmoTestNewCount > 0;
+			AmmoTestCountCheckBox.Enabled = m_XMLDocument.AmmoTestCount > 0;
 		}
 		if (ResetAllDataCheckBox.Checked || ImportAllCheckBox.Checked)
 		{
@@ -220,6 +255,11 @@ public class cImportForm : Form
 			PowderCountCheckBox.Enabled = m_XMLDocument.PowderCount != 0 || m_XMLDocument.PowderUpdateCount != 0;
 			PrimerCountCheckBox.Enabled = m_XMLDocument.PrimerCount != 0 || m_XMLDocument.PrimerUpdateCount != 0;
 		}
+		bool importAll = ResetAllDataCheckBox.Checked || ImportAllCheckBox.Checked;
+		SetOptionalEnabled(ToolCountCheckBox, m_XMLDocument.ToolCount, importAll);
+		SetOptionalEnabled(LoadCountCheckBox, m_XMLDocument.LoadCount, importAll);
+		SetOptionalEnabled(BatchCountCheckBox, m_XMLDocument.BatchCount, importAll);
+		SetOptionalEnabled(TransactionCountCheckBox, m_XMLDocument.TransactionCount, importAll);
 		if (m_XMLDocument.ContainsPreferences)
 		{
 			PreferencesWarningLabel.Text = "Warning! This Data File Contains Preferences Options";
@@ -256,11 +296,88 @@ public class cImportForm : Form
 			UpdatePreferencesCheckBox.Enabled = false;
 			UpdatePreferencesCheckBox.Checked = false;
 		}
-		if (!AmmoCountCheckBox.Checked && !AmmoTestCountCheckBox.Checked && !BulletCountCheckBox.Checked && !BulletCaliberCountCheckBox.Checked && !CaseCountCheckBox.Checked && !PowderCountCheckBox.Checked && !PrimerCountCheckBox.Checked && !ManufacturerCountCheckBox.Checked && !CaliberCountCheckBox.Checked && !FirearmBulletCountCheckBox.Checked && !FirearmCaliberCountCheckBox.Checked && !FirearmBulletCountCheckBox.Checked && !AccessoryCountCheckBox.Checked)
+		if (!AmmoCountCheckBox.Checked && !AmmoTestCountCheckBox.Checked && !BulletCountCheckBox.Checked && !BulletCaliberCountCheckBox.Checked && !CaseCountCheckBox.Checked && !PowderCountCheckBox.Checked && !PrimerCountCheckBox.Checked && !ManufacturerCountCheckBox.Checked && !CaliberCountCheckBox.Checked && !FirearmCountCheckBox.Checked && !FirearmBulletCountCheckBox.Checked && !FirearmCaliberCountCheckBox.Checked && !AccessoryCountCheckBox.Checked && !ToolCountCheckBox.Checked && !LoadCountCheckBox.Checked && !BatchCountCheckBox.Checked && !TransactionCountCheckBox.Checked && !UpdatePreferencesCheckBox.Checked && !ResetPreferencesCheckBox.Checked)
 		{
 			enabled = false;
 		}
 		OKButton.Enabled = enabled;
+	}
+
+	private void SetOptionalEnabled(CheckBox checkBox, int count, bool importAll)
+	{
+		checkBox.Enabled = count > 0 && !importAll;
+		if (importAll)
+		{
+			checkBox.Checked = count > 0;
+		}
+		else if (count == 0)
+		{
+			checkBox.Checked = false;
+		}
+	}
+
+	private void OnImportClicked(object sender, EventArgs args)
+	{
+		cXMLImportSections sections = cXMLImportSections.None;
+		if (ManufacturerCountCheckBox.Checked) sections |= cXMLImportSections.Manufacturers;
+		if (CaliberCountCheckBox.Checked) sections |= cXMLImportSections.Calibers;
+		if (BulletCountCheckBox.Checked) sections |= cXMLImportSections.Bullets;
+		if (BulletCaliberCountCheckBox.Checked) sections |= cXMLImportSections.BulletCalibers;
+		if (FirearmCountCheckBox.Checked) sections |= cXMLImportSections.Firearms;
+		if (FirearmCaliberCountCheckBox.Checked) sections |= cXMLImportSections.FirearmCalibers;
+		if (FirearmBulletCountCheckBox.Checked) sections |= cXMLImportSections.FirearmBullets;
+		if (AccessoryCountCheckBox.Checked) sections |= cXMLImportSections.Gear;
+		if (AmmoCountCheckBox.Checked) sections |= cXMLImportSections.Ammo;
+		if (AmmoTestCountCheckBox.Checked) sections |= cXMLImportSections.AmmoTests;
+		if (PowderCountCheckBox.Checked) sections |= cXMLImportSections.Powders;
+		if (PrimerCountCheckBox.Checked) sections |= cXMLImportSections.Primers;
+		if (CaseCountCheckBox.Checked) sections |= cXMLImportSections.Cases;
+		if (LoadCountCheckBox.Checked) sections |= cXMLImportSections.Loads;
+		if (BatchCountCheckBox.Checked) sections |= cXMLImportSections.Batches;
+		if (ToolCountCheckBox.Checked) sections |= cXMLImportSections.Tools;
+		if (TransactionCountCheckBox.Checked) sections |= cXMLImportSections.Transactions;
+		if (UpdatePreferencesCheckBox.Checked || ResetPreferencesCheckBox.Checked || ResetAllDataCheckBox.Checked)
+		{
+			sections |= cXMLImportSections.Preferences;
+		}
+		try
+		{
+			if (m_XMLDocument.Import(!ResetAllDataCheckBox.Checked, false, sections, PromptLegacyApplyTax, ResetPreferencesCheckBox.Checked))
+			{
+				DialogResult = DialogResult.OK;
+				Close();
+			}
+			else
+			{
+				DialogResult = DialogResult.Cancel;
+				Close();
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			DialogResult = DialogResult.Cancel;
+			Close();
+		}
+		catch (Exception ex)
+		{
+			MessageBox.Show($"Import could not be completed.\n\n{ex.Message}", "XML Import Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+		}
+	}
+
+	private static bool? PromptLegacyApplyTax()
+	{
+		DialogResult answer = MessageBox.Show(
+			"Some legacy transactions do not contain ApplyTax. Should tax be applied to those transactions?\n\nChoose Yes or No to apply that choice to every missing value, or Cancel to abort without importing.",
+			"Legacy Transaction Tax",
+			MessageBoxButtons.YesNoCancel,
+			MessageBoxIcon.Question,
+			MessageBoxDefaultButton.Button3);
+		return answer switch
+		{
+			DialogResult.Yes => true,
+			DialogResult.No => false,
+			_ => null
+		};
 	}
 
 	protected override void Dispose(bool disposing)
@@ -290,9 +407,9 @@ public class cImportForm : Form
 		this.groupBox4 = new System.Windows.Forms.GroupBox();
 		this.groupBox5 = new System.Windows.Forms.GroupBox();
 		this.label3 = new System.Windows.Forms.Label();
-		this.BatchCountLabel = new System.Windows.Forms.Label();
+		this.BatchCountCheckBox = new System.Windows.Forms.CheckBox();
 		this.ChargeCountLabel = new System.Windows.Forms.Label();
-		this.LoadCountLabel = new System.Windows.Forms.Label();
+		this.LoadCountCheckBox = new System.Windows.Forms.CheckBox();
 		this.groupBox6 = new System.Windows.Forms.GroupBox();
 		this.UpdatePreferencesCheckBox = new System.Windows.Forms.CheckBox();
 		this.ResetPreferencesCheckBox = new System.Windows.Forms.CheckBox();
@@ -311,6 +428,7 @@ public class cImportForm : Form
 		this.PrimerCountCheckBox = new System.Windows.Forms.CheckBox();
 		this.groupBox8 = new System.Windows.Forms.GroupBox();
 		this.TransactionCountCheckBox = new System.Windows.Forms.CheckBox();
+		this.ToolCountCheckBox = new System.Windows.Forms.CheckBox();
 		this.label1 = new System.Windows.Forms.Label();
 		this.groupBox1.SuspendLayout();
 		this.groupBox2.SuspendLayout();
@@ -418,6 +536,7 @@ public class cImportForm : Form
 		this.FileNameLabel.TextAlign = System.Drawing.ContentAlignment.TopCenter;
 		this.groupBox3.Controls.Add(this.CaliberCountCheckBox);
 		this.groupBox3.Controls.Add(this.ManufacturerCountCheckBox);
+		this.groupBox3.Controls.Add(this.ToolCountCheckBox);
 		this.groupBox3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
 		this.groupBox3.ForeColor = System.Drawing.SystemColors.HotTrack;
 		this.groupBox3.Location = new System.Drawing.Point(11, 162);
@@ -444,6 +563,15 @@ public class cImportForm : Form
 		this.ManufacturerCountCheckBox.TabIndex = 7;
 		this.ManufacturerCountCheckBox.Text = "2 new Manufacturers (out of 167) with 39 updates to existing data.";
 		this.ManufacturerCountCheckBox.UseVisualStyleBackColor = true;
+		this.ToolCountCheckBox.AutoSize = true;
+		this.ToolCountCheckBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
+		this.ToolCountCheckBox.ForeColor = System.Drawing.SystemColors.ControlText;
+		this.ToolCountCheckBox.Location = new System.Drawing.Point(6, 71);
+		this.ToolCountCheckBox.Name = "ToolCountCheckBox";
+		this.ToolCountCheckBox.Size = new System.Drawing.Size(290, 17);
+		this.ToolCountCheckBox.TabIndex = 12;
+		this.ToolCountCheckBox.Text = "Tools in File";
+		this.ToolCountCheckBox.UseVisualStyleBackColor = true;
 		this.groupBox4.Controls.Add(this.AccessoryCountCheckBox);
 		this.groupBox4.Controls.Add(this.FirearmCountCheckBox);
 		this.groupBox4.Controls.Add(this.FirearmBulletCountCheckBox);
@@ -457,9 +585,9 @@ public class cImportForm : Form
 		this.groupBox4.TabStop = false;
 		this.groupBox4.Text = "Firearms";
 		this.groupBox5.Controls.Add(this.label3);
-		this.groupBox5.Controls.Add(this.BatchCountLabel);
+		this.groupBox5.Controls.Add(this.BatchCountCheckBox);
 		this.groupBox5.Controls.Add(this.ChargeCountLabel);
-		this.groupBox5.Controls.Add(this.LoadCountLabel);
+		this.groupBox5.Controls.Add(this.LoadCountCheckBox);
 		this.groupBox5.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
 		this.groupBox5.ForeColor = System.Drawing.SystemColors.HotTrack;
 		this.groupBox5.Location = new System.Drawing.Point(12, 416);
@@ -476,14 +604,15 @@ public class cImportForm : Form
 		this.label3.Size = new System.Drawing.Size(314, 13);
 		this.label3.TabIndex = 3;
 		this.label3.Text = "23 new Batch Tests (out of 364) with 39 updates to existing data.";
-		this.BatchCountLabel.AutoSize = true;
-		this.BatchCountLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-		this.BatchCountLabel.ForeColor = System.Drawing.SystemColors.ControlText;
-		this.BatchCountLabel.Location = new System.Drawing.Point(6, 71);
-		this.BatchCountLabel.Name = "BatchCountLabel";
-		this.BatchCountLabel.Size = new System.Drawing.Size(290, 13);
-		this.BatchCountLabel.TabIndex = 2;
-		this.BatchCountLabel.Text = "2 new Batches (out of 167) with 39 updates to existing data.";
+		this.BatchCountCheckBox.AutoSize = true;
+		this.BatchCountCheckBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
+		this.BatchCountCheckBox.ForeColor = System.Drawing.SystemColors.ControlText;
+		this.BatchCountCheckBox.Location = new System.Drawing.Point(6, 71);
+		this.BatchCountCheckBox.Name = "BatchCountCheckBox";
+		this.BatchCountCheckBox.Size = new System.Drawing.Size(290, 17);
+		this.BatchCountCheckBox.TabIndex = 2;
+		this.BatchCountCheckBox.Text = "2 Batches in File";
+		this.BatchCountCheckBox.UseVisualStyleBackColor = true;
 		this.ChargeCountLabel.AutoSize = true;
 		this.ChargeCountLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 		this.ChargeCountLabel.ForeColor = System.Drawing.SystemColors.ControlText;
@@ -492,14 +621,15 @@ public class cImportForm : Form
 		this.ChargeCountLabel.Size = new System.Drawing.Size(296, 13);
 		this.ChargeCountLabel.TabIndex = 1;
 		this.ChargeCountLabel.Text = "23 new Charges (out of 364) with 39 updates to existing data.";
-		this.LoadCountLabel.AutoSize = true;
-		this.LoadCountLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-		this.LoadCountLabel.ForeColor = System.Drawing.SystemColors.ControlText;
-		this.LoadCountLabel.Location = new System.Drawing.Point(6, 25);
-		this.LoadCountLabel.Name = "LoadCountLabel";
-		this.LoadCountLabel.Size = new System.Drawing.Size(280, 13);
-		this.LoadCountLabel.TabIndex = 0;
-		this.LoadCountLabel.Text = "2 new Loads (out of 167) with 39 updates to existing data.";
+		this.LoadCountCheckBox.AutoSize = true;
+		this.LoadCountCheckBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
+		this.LoadCountCheckBox.ForeColor = System.Drawing.SystemColors.ControlText;
+		this.LoadCountCheckBox.Location = new System.Drawing.Point(6, 25);
+		this.LoadCountCheckBox.Name = "LoadCountCheckBox";
+		this.LoadCountCheckBox.Size = new System.Drawing.Size(280, 17);
+		this.LoadCountCheckBox.TabIndex = 0;
+		this.LoadCountCheckBox.Text = "2 Loads in File";
+		this.LoadCountCheckBox.UseVisualStyleBackColor = true;
 		this.groupBox6.Controls.Add(this.UpdatePreferencesCheckBox);
 		this.groupBox6.Controls.Add(this.ResetPreferencesCheckBox);
 		this.groupBox6.Controls.Add(this.PreferencesWarningLabel);

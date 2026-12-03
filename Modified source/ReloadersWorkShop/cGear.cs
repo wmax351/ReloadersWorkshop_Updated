@@ -434,6 +434,18 @@ public class cGear : cPrintObject, IComparable
 		};
 	}
 
+	public static cGear CreateGearObject(eGearTypes eType)
+	{
+		return eType switch
+		{
+			eGearTypes.Light => new cLight(),
+			eGearTypes.Magnifier => new cMagnifier(),
+			eGearTypes.RedDot => new cRedDot(),
+			eGearTypes.Scope => new cScope(),
+			_ => new cGear(eType),
+		};
+	}
+
 	public virtual bool ResolveIdentities(cDataFiles Datafiles)
 	{
 		return false;
@@ -526,7 +538,7 @@ public class cGear : cPrintObject, IComparable
 				XMLDocument.CreateElement("PurchaseDate", m_Date, XMLThisElement);
 				XMLDocument.CreateElement("Price", m_dPrice, XMLThisElement);
 				XMLDocument.CreateElement("Tax", m_dTax, XMLThisElement);
-				XMLDocument.CreateElement("Shipping", m_dTax, XMLThisElement);
+				XMLDocument.CreateElement("Shipping", m_dShipping, XMLThisElement);
 				XMLDocument.CreateElement("Notes", m_strNotes, XMLThisElement);
 			}
 		}
@@ -538,8 +550,18 @@ public class cGear : cPrintObject, IComparable
 		{
 			switch (xmlNode.Name)
 			{
+			case "GearType":
+				m_eType = GearTypeFromString(xmlNode.InnerText);
+				break;
 			case "Manufacturer":
 				Manufacturer = DataFiles.GetManufacturerByName(xmlNode.FirstChild.Value);
+				if (Manufacturer == null && !string.IsNullOrWhiteSpace(xmlNode.FirstChild.Value))
+				{
+					Manufacturer = new cManufacturer
+					{
+						Name = xmlNode.FirstChild.Value
+					};
+				}
 				break;
 			case "PartNumber":
 			case "Model":
@@ -563,6 +585,12 @@ public class cGear : cPrintObject, IComparable
 			case "Price":
 			case "Cost":
 				double.TryParse(xmlNode.FirstChild.Value, out m_dPrice);
+				break;
+			case "Tax":
+				XMLDocument.Import(xmlNode, out m_dTax);
+				break;
+			case "Shipping":
+				XMLDocument.Import(xmlNode, out m_dShipping);
 				break;
 			case "Notes":
 				m_strNotes = xmlNode.FirstChild.Value;

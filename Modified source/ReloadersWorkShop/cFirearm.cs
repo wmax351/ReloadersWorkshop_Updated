@@ -556,12 +556,18 @@ public class cFirearm : cGear, IComparable
 				break;
 			case "FirearmCalibers":
 			case "FirearmCaliberList":
-				m_FirearmCaliberList.Import(XMLDocument, xmlNode, DataFiles);
-				SetDefaultDescription();
+				if (XMLDocument.ImportFirearmCalibers)
+				{
+					m_FirearmCaliberList.Import(XMLDocument, xmlNode, DataFiles);
+					SetDefaultDescription();
+				}
 				break;
 			case "FirearmBullets":
 			case "FirearmBulletList":
-				m_FirearmBulletList.Import(XMLDocument, xmlNode, DataFiles);
+				if (XMLDocument.ImportFirearmBullets)
+				{
+					m_FirearmBulletList.Import(XMLDocument, xmlNode, DataFiles);
+				}
 				break;
 			}
 		}

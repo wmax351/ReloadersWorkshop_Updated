@@ -5,11 +5,11 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-[assembly: AssemblyTitle("Reloader's WorkShop")]
+[assembly: AssemblyTitle("Reloader's WorkShop - Modified")]
 [assembly: AssemblyDescription("Comprehensive Tracking Software for Shooters and Metallic Cartridge Reloaders")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Reloader's WorkShop")]
-[assembly: AssemblyProduct("Reloader's WorkShop")]
+[assembly: AssemblyProduct("Reloader's WorkShop - Modified")]
 [assembly: AssemblyCopyright("Copyright © 2020, Reloader's WorkShop (Reuel Victa)")]
 [assembly: AssemblyTrademark("")]
 [assembly: ComVisible(false)]

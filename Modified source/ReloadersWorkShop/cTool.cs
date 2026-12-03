@@ -443,7 +443,7 @@ public class cTool : cPrintObject, IComparable
 				XMLDocument.CreateElement("PurchaseDate", m_Date, XMLThisElement);
 				XMLDocument.CreateElement("Price", m_dPrice, XMLThisElement);
 				XMLDocument.CreateElement("Tax", m_dTax, XMLThisElement);
-				XMLDocument.CreateElement("Shipping", m_dTax, XMLThisElement);
+				XMLDocument.CreateElement("Shipping", m_dShipping, XMLThisElement);
 				XMLDocument.CreateElement("Notes", m_strNotes, XMLThisElement);
 			}
 		}
@@ -455,8 +455,18 @@ public class cTool : cPrintObject, IComparable
 		{
 			switch (xmlNode.Name)
 			{
+			case "ToolType":
+				m_eType = ToolTypeFromString(xmlNode.InnerText);
+				break;
 			case "Manufacturer":
 				Manufacturer = DataFiles.GetManufacturerByName(xmlNode.FirstChild.Value);
+				if (Manufacturer == null && !string.IsNullOrWhiteSpace(xmlNode.FirstChild.Value))
+				{
+					Manufacturer = new cManufacturer
+					{
+						Name = xmlNode.FirstChild.Value
+					};
+				}
 				break;
 			case "PartNumber":
 			case "Model":
@@ -480,6 +490,12 @@ public class cTool : cPrintObject, IComparable
 			case "Price":
 			case "Cost":
 				double.TryParse(xmlNode.FirstChild.Value, out m_dPrice);
+				break;
+			case "Tax":
+				XMLDocument.Import(xmlNode, out m_dTax);
+				break;
+			case "Shipping":
+				XMLDocument.Import(xmlNode, out m_dShipping);
 				break;
 			case "Notes":
 				m_strNotes = xmlNode.FirstChild.Value;

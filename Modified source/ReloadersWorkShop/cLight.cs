@@ -1,4 +1,5 @@
 using System;
+using System.Xml;
 
 namespace ReloadersWorkShop;
 
@@ -53,6 +54,34 @@ public class cLight : cGear
 			m_nLumens = cLight2.m_nLumens;
 			m_strBattery = cLight2.m_strBattery;
 		}
+	}
+
+	public override void Export(cRWXMLDocument XMLDocument, XmlElement XMLParentElement, bool fIdentityOnly = false)
+	{
+		base.Export(XMLDocument, XMLParentElement, fIdentityOnly);
+		if (!fIdentityOnly)
+		{
+			XMLDocument.CreateElement("Lumens", m_nLumens, XMLParentElement);
+			XMLDocument.CreateElement("Battery", m_strBattery, XMLParentElement);
+		}
+	}
+
+	public override bool Import(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
+	{
+		base.Import(XMLDocument, XMLThisNode, DataFiles);
+		for (XmlNode xmlNode = XMLThisNode.FirstChild; xmlNode != null; xmlNode = xmlNode.NextSibling)
+		{
+			switch (xmlNode.Name)
+			{
+			case "Lumens":
+				XMLDocument.Import(xmlNode, out m_nLumens);
+				break;
+			case "Battery":
+				XMLDocument.Import(xmlNode, out m_strBattery);
+				break;
+			}
+		}
+		return Validate();
 	}
 
 	public override string ToString()

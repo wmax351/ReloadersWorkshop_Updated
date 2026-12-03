@@ -214,7 +214,10 @@ public class cBullet : cSupply
 			case "CaliberList":
 			case "BulletCalibers":
 			case "BulletCaliberList":
-				m_BulletCaliberList.Import(XMLDocument, xmlNode, DataFiles);
+				if (XMLDocument.ImportBulletCalibers)
+				{
+					m_BulletCaliberList.Import(XMLDocument, xmlNode, DataFiles);
+				}
 				break;
 			}
 			xmlNode = xmlNode.NextSibling;

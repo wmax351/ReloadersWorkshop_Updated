@@ -318,7 +318,7 @@ public class cLoadDataListView : cListView
 				item.ToolTipText = $"Grouped loads: {count}";
 				if (count > 1)
 				{
-					item.SubItems[0].Text = $"{load.Caliber} ({count})";
+					item.SubItems[0].Text = $"{load.Caliber}{(load.Archived ? " (Archived)" : "")} ({count})";
 				}
 			}
 		}
@@ -340,7 +340,7 @@ public class cLoadDataListView : cListView
 
 	private string GetGroupingKey(cLoad load)
 	{
-		string key = load.Caliber?.ToString() ?? "";
+		string key = (load.Caliber?.ToString() ?? "") + (load.Archived ? "|archived" : "|active");
 		if ((m_Grouping & LoadGrouping.Bullet) != 0)
 		{
 			key += "|B:" + (load.Bullet?.ToString() ?? "");
@@ -374,7 +374,7 @@ public class cLoadDataListView : cListView
 	public void SetLoadData(ListViewItem Item, cLoad Load)
 	{
 		Item.SubItems.Clear();
-		Item.Text = Load.Caliber.ToString();
+		Item.Text = Load.Caliber.ToString() + (Load.Archived ? " (Archived)" : "");
 		Item.Tag = Load;
 		Item.Checked = Load.Checked;
 		Item.SubItems.Add(Load.Bullet.ToWeightString());
@@ -397,7 +397,7 @@ public class cLoadDataListView : cListView
 
 	public ListViewItem UpdateLoad(cLoad Load, cFirearm.eFireArmType eFirearmType, cCaliber Caliber, cBullet Bullet, cPowder Powder, bool fSelect = false)
 	{
-		if (Load.Archived)
+		if (Load.Archived && !m_DataFiles.Preferences.ShowArchivedLoads)
 		{
 			for (int i = Items.Count - 1; i >= 0; i--)
 			{
@@ -446,7 +446,7 @@ public class cLoadDataListView : cListView
 
 	public bool VerifyLoad(cLoad Load, cFirearm.eFireArmType eFirearmType, cCaliber Caliber, cBullet Bullet, cPowder Powder)
 	{
-		if (Load.Archived)
+		if (Load.Archived && !m_DataFiles.Preferences.ShowArchivedLoads)
 		{
 			return false;
 		}

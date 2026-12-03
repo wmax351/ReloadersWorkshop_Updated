@@ -92,7 +92,8 @@ public class cGearList : List<cGear>
 		using Enumerator enumerator = GetEnumerator();
 		while (enumerator.MoveNext())
 		{
-			enumerator.Current.Export(XMLDocument, xMLThisElement);
+			XmlElement xmlGear = XMLDocument.CreateElement("Gear", xMLThisElement);
+			enumerator.Current.Export(XMLDocument, xmlGear);
 		}
 	}
 
@@ -103,10 +104,21 @@ public class cGearList : List<cGear>
 		m_nUpdateCount = 0;
 		for (XmlNode xmlNode = XMLThisNode.FirstChild; xmlNode != null; xmlNode = xmlNode.NextSibling)
 		{
-			if (xmlNode.Name == "Gear")
+			if (xmlNode.Name == "Gear" || xmlNode.Name == cScope.ExportName || xmlNode.Name == cRedDot.ExportName)
 			{
-				cGear cGear2 = new cGear(cGear.eGearTypes.Misc);
-				if (cGear2.Import(XMLDocument, xmlNode, DataFiles))
+				XmlNode gearNode = xmlNode;
+				if (xmlNode.Name == "Gear" && xmlNode.FirstChild?.Name == cScope.ExportName)
+				{
+					gearNode = xmlNode.FirstChild;
+				}
+				else if (xmlNode.Name == "Gear" && xmlNode.FirstChild?.Name == cRedDot.ExportName)
+				{
+					gearNode = xmlNode.FirstChild;
+				}
+				XmlNode gearTypeNode = gearNode.SelectSingleNode("GearType");
+				cGear.eGearTypes gearType = cGear.GearTypeFromString(gearTypeNode?.InnerText ?? gearNode.Name);
+				cGear cGear2 = cGear.CreateGearObject(gearType);
+				if (cGear2.Import(XMLDocument, gearNode, DataFiles))
 				{
 					AddGear(cGear2, fCountOnly);
 				}

@@ -109,7 +109,7 @@ public class AboutDialog : Form
 		base.ShowIcon = false;
 		base.ShowInTaskbar = false;
 		base.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-		this.Text = "About Reloader's WorkShop";
+		this.Text = "About Reloader's WorkShop - Modified";
 		base.ResumeLayout(false);
 	}
 }

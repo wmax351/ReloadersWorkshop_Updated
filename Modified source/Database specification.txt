@@ -1,0 +1,388 @@
+RELOADER'S WORKSHOP (MODIFIED): DATABASE READING SPECIFICATION
+================================================================
+
+Scope: the modified source tree accompanying this document. This describes
+the current writer, not a guaranteed specification for every historical
+release. It covers the primary binary database and the XML export that can
+be used for interchange. Field names are case-sensitive. Preserve unknown
+fields and original files when building a reader; future and older files can
+differ. This is a format description, not a safe-loading-data reference.
+
+1. FILES AND SAFETY
+-------------------
+
+Installed mode, selected by an InstalledDataMode marker beside the executable,
+stores data under:
+  %USERPROFILE%\Reloader's Workshop (Modified)\Data
+
+Portable mode stores data in the Data directory beside the executable.
+ReloadersWorkShop.rwd is the main binary database. Backup .rwb files are
+written with the same binary serializer. RWDataRecovery.xml is an XML
+recovery export, not the primary database. User-created exports may have
+other names and may be partial. A recovery export is only a snapshot and
+should not be assumed current, complete, or losslessly restorable.
+
+Read copies, preferably after the application has closed and completed its
+save. Inventory, names, notes and file paths may be private. Keep them local,
+and protect backups and exports.
+
+The binary format uses .NET BinaryFormatter. Never deserialize untrusted
+files with BinaryFormatter: deserialization can execute code. A reader in
+another language should use a non-instantiating, bounded NRBF parser and
+interpret the object graphs as data, or consume an XML export instead.
+Apply size, nesting and resource limits to either format; disable external
+entities and external resource resolution when parsing XML.
+
+2. BINARY DATABASE
+------------------
+
+The file is neither a SQL database nor SQLite, ZIP, or a single XML document.
+It is a sequence of separate BinaryFormatter Serialize calls on one stream,
+in this order:
+
+  1  cManufacturerList     2  cCaliberList       3  cFirearmList
+  4  cBulletList           5  cCaseList          6  cPowderList
+  7  cPrimerList           8  cLoadList          9  cBatchList
+ 10  cAmmoList            11  cPreferences      12  cGearList
+ 13  cToolList
+
+Each root is a .NET object graph. Lists inherit .NET generic list types and
+contain serializable application classes; fields include private members,
+enum integers, strings, DateTime values, nested lists, and references. The
+NRBF stream records runtime type and assembly metadata. Preserve object
+references and cycles within each graph. Since each root is separately
+serialized, do not depend on object reference identity across roots; link
+records using the application's comparison and identity rules instead.
+
+There is no separate application schema header written by Save. The
+application assembly name remains ReloadersWorkShop for compatibility; it
+must not be inferred from the modified display name. Newer fields may use
+OptionalField, and older databases may lack later roots or fields. A truncated
+or corrupt stream is not necessarily a valid old-format file: report it,
+do not silently treat every read failure as a normal end. The application
+itself contains recovery logic for load failures. Preferences serialization
+also catches exceptions, so malformed/incomplete output must be detected.
+
+This document does not define every NRBF member, runtime metadata record, or
+historical version. For exact member names and types consult the serializable
+classes in the source, including inherited fields, and test with copies of
+representative files. Do not equate an XML field list with the full binary
+graph. Prefer read-only extraction over writing a binary file for the app.
+
+3. XML INTERCHANGE
+------------------
+
+The writer creates an XML declaration and a Body root. Body contains a text
+description followed by zero or more collection elements; its text is not
+a record. Full and partial exports are possible. Empty collections are
+typically omitted. A complete export may contain:
+
+  ManufacturerList / Manufacturer
+  CaliberList      / Caliber
+  BulletList       / Bullet
+  FirearmList      / Firearm
+  GearList         / Gear
+  AmmoList         / Ammo
+  Powders          / Powder
+  Primers          / Primer
+  Cases            / Case
+  LoadList         / Load
+  BatchList        / Batch
+  ToolList         / Tool
+  Preferences
+
+The importer also recognizes several older collection names, including
+Manufacturers, Calibers, Bullets, Firearms, Ammunition, PowderList,
+PrimerList, CaseList, Loads and Batches. Nested TransactionList is also
+imported under the legacy name Transactions. Match explicit names, not an
+assumption that a collection is the plural of its item name.
+
+Most scalar values are element text, not attributes:
+* Ordinary booleans emit <Name>Yes</Name> when true and omit the element
+  when false. Do not require a literal "False". Missing can also mean the
+  field was unavailable or not exported; interpret defaults per field and
+  version rather than globally. Charge Favorite and Reject are exceptions:
+  the writer explicitly emits "Yes" or "-" for each. Current transaction
+  exports explicitly write ApplyTax as "Yes" or "No".
+* Empty strings are omitted by the common XML helper. Numeric zero is
+  normally emitted. Other elements or lists may be absent.
+* Integers and doubles use .NET ToString() under the writer's current
+  culture. Dates use DateTime.ToShortDateString() under that culture; they
+  are dates without an exported time or time zone. The format is not
+  necessarily ISO 8601, and decimal commas and ambiguous day/month order
+  are possible. Record the producing culture out of band where possible,
+  require an explicit culture when ambiguous, and retain the original text.
+* XML enum fields generally use the application's textual conversion rather
+  than numeric ordinals. FirearmType includes Handgun, Rifle, Shotgun and
+  Unknown; examples of other textual enums are SupplyType, primer Size,
+  powder Shape and firearm TurretType. CrimpType on Batch is an integer:
+  0 None, 1 Taper, 2 Roll, 3 Profile, 4 Factory.
+* The recovery writer uses an ASCII XmlTextWriter, while the XML helper
+  initially requests a UTF-8 declaration. Parse according to the actual
+  file's XML encoding/declaration and XML rules; non-ASCII text may be
+  represented by character references. Do not assume UTF-8 from the
+  in-memory declaration alone.
+
+Illustrative fragment only, using an en-US date/number culture (identities
+and data are invented; omitted fields and collections are intentional):
+
+  <?xml version="1.0" encoding="utf-8"?>
+  <Body>Example partial export
+    <AmmoList><Ammo>
+      <SupplyType>Ammo</SupplyType>
+      <FirearmType>Rifle</FirearmType>
+      <Manufacturer>Example</Manufacturer>
+      <TransactionList><Transaction>
+        <TransactionType>Record Fired Ammo</TransactionType>
+        <AmmoIdentity>
+          <SupplyType>Ammo</SupplyType><FirearmType>Rifle</FirearmType>
+          <Manufacturer>Example</Manufacturer><PartNumber>Example-1</PartNumber>
+        </AmmoIdentity>
+        <Date>1/15/2025</Date><Quantity>10</Quantity>
+        <Cost>0</Cost><Tax>0</Tax><Shipping>0</Shipping><BatchID>0</BatchID>
+      </Transaction></TransactionList>
+      <PartNumber>Example-1</PartNumber>
+      <CaliberIdentity><FirearmType>Rifle</FirearmType><Name>Example</Name></CaliberIdentity>
+      <BatchID>0</BatchID>
+    </Ammo></AmmoList>
+  </Body>
+
+4. RECORDS AND RELATIONSHIPS
+----------------------------
+
+The following are emitted XML elements, not necessarily required elements
+in all versions. Nested lists contain repeated items and may be omitted
+when empty. "Identity" is an embedded descriptive reference, not a globally
+unique database ID. A missing referenced record should remain unresolved;
+do not invent a match. Values on referenced records can change over time.
+
+Manufacturer: Name, Website, HeadStamp and category flags Ammo, Bipods,
+Bullets, BulletMolds, Cases, FirearmParts, Furniture, Handguns, Lasers,
+Lights, Magazines, Magnifiers, Other, Powders, Primers, RedDots, Rifles,
+Scopes, Shotguns, Suppressors, Tools and Triggers. Name comparison in the
+app is case-insensitive via culture-sensitive uppercasing.
+
+Caliber: FirearmType and Name form its identity. Additional fields:
+CrossUse, HeadStamp, Pistol, SAAMIPDF, SmallPrimer, LargePrimer,
+MagnumPrimer, Rimfire, MinBulletDiameter, MaxBulletDiameter,
+MinBulletWeight, MaxBulletWeight, CaseTrimLength, MaxCaseLength, MaxCOAL,
+MaxNeckDiameter, Checked, SAAMIPDFPage and optional HiddenBatchFields.
+The importer also accepts MaxCOL for MaxCOAL.
+
+Supply common fields for Bullet, Case, Powder, Primer and Ammo:
+SupplyType, FirearmType and Manufacturer appear in both full records and
+identities. Full records also emit CrossUse, MinStockLevel, Quantity, Cost,
+Checked and, when included, TransactionList. Quantity and Cost here are
+stored supply fields, not synonymous with the computed quantity on hand.
+Transactions are nested under their owning supply. When a transaction
+includes a supply identity, retain it as a cross-check of the parent.
+
+Bullet: PartNumber is part of the identity. Full fields add Type, SelfCast,
+TopPunch, Diameter, Length, Weight, BallisticCoefficient and
+BulletCaliberList / BulletCaliber. Each BulletCaliber has CaliberIdentity,
+COAL and CBTO.
+Case: PartNumber and CaliberIdentity participate in identity; full fields
+also include Match, Military, LargePrimer and SmallPrimer.
+Powder: Type participates in identity; full records add Shape.
+Primer: Model participates in identity; full records add Size, Standard,
+Magnum, BenchRest and Military.
+Ammo: PartNumber participates in identity; full records add Type,
+CaliberIdentity, BatchID, Reload, BulletDiameter, BulletWeight,
+BallisticCoefficient, Archived and AmmoTestList. A BatchID of 0 means no
+linked batch. A nonzero value refers to Batch.BatchID when available.
+
+Supply matching also uses supply type, manufacturer and firearm type.
+The app compares part numbers/models with ComparePartNumbers, which
+left-pads the shorter string with spaces and compares uppercased strings
+using .NET culture-sensitive comparison. Case identity also compares its
+caliber. Do not substitute an unrelated synthetic ID or assume all fields
+in a full record are identity fields. Actual behavior is defined by the
+model CompareTo methods; preserve duplicates or report ambiguity.
+
+GearList / Gear records include GearType, Manufacturer, PartNumber,
+SerialNumber, Description, AcquiredFrom, PurchaseDate, Price, Tax, Shipping
+and Notes. GearType includes Scope, Laser, Red Dot, Magnifier, Light,
+Trigger, Furniture, Bipod/Monopod, Firearm Parts, Magazine, Suppressor and
+Other. Scope adds Power, Objective, TubeSize, TubeMeasurement, TurretClick
+and TurretType. Red Dot adds DotMOA, CowitnessHeight, TubeDiameter and
+Battery; Magnifier adds Magnification, EyeRelief and FoV; Light adds Lumens
+and Battery. Historical exports may instead contain direct Scope or RedDot
+items under GearList.
+
+ToolList / Tool records include ToolType, Manufacturer, PartNumber,
+SerialNumber, Description, AcquiredFrom, PurchaseDate, Price, Tax, Shipping
+and Notes. ToolType includes Press, Press Accessory, Die, Die Accessory,
+Powder Tool, Case Prep Tool, Measurement Tool, Bullet Casting, Gunsmithing,
+Book and Other.
+
+Firearm: identity contains GearType, Manufacturer, PartNumber, SerialNumber
+and FirearmType. Full records also contain the shared gear fields
+Description, AcquiredFrom, PurchaseDate, Price, Tax, Shipping and Notes,
+plus BarrelLength, Twist, SightHeight, Scoped, ScopeClick, TurretType,
+ZeroRange, HeadSpace, NeckSize, ReceiverFinish, BarrelFinish, Type, Action,
+Hammer, Magazine, Capacity, TransferFees, OtherFees and Checked.
+FirearmCaliberList / FirearmCaliber contains CaliberIdentity and Primary.
+FirearmBulletList / FirearmBullet contains CaliberIdentity, BulletIdentity,
+COAL, CBTO and Jump. Firearm comparison uses the gear comparison plus
+FirearmType; gear comparison can depend on the app's sort-by-type setting.
+GearList contains polymorphic gear records; inspect subtype Export methods
+for their additional fields and references.
+
+Load: FirearmType plus CaliberIdentity, BulletIdentity, PowderIdentity,
+PrimerIdentity and CaseIdentity identify a load. Full records also contain
+ChargeList / Charge, Archived and Notes. Each Charge contains PowderWeight,
+FillRatio, Favorite, Reject and ChargeTests / ChargeTest. The importer also
+accepts the alternative ChargeTestList container.
+
+Batch: BatchID is the internal integer identifier, distinct from optional
+UserBatchID text. Fields include Notes, DateLoaded, LoadIdentity, optional
+FirearmIdentity, PowderWeight, NumRounds, CasesFired, COAL, HeadSpace,
+NeckSize, NeckWall, CaseTrimLength, BulletDiameter, FullLengthSized,
+NeckSized, ExpandedNeck, GasCheck, NeckTurned, Annealed, ModifiedBullet,
+JumpSet, Jump, CrimpType, CrimpDie, CrimpDiameter, BaseToShoulder,
+OldPrimers, OldPowder, CaseLube, ExpanderType, ExpanderDiameter, Archived,
+TrackInventory, Checked, CBTO and BatchTestList / BatchTest. Older XML
+exports may omit CBTO.
+Do not confuse UserBatchID or an ammo PartNumber with BatchID.
+
+ChargeTest: TestDate, Source, optional FirearmIdentity, BarrelLength, Twist,
+MuzzleVelocity, Pressure, BestGroup, BestGroupRange, Notes, BatchTest and
+BatchID. BatchTest is a boolean here, not a nested BatchTest record.
+
+BatchTest: TestDate, optional FirearmIdentity, Suppressed, Location,
+Altitude, Pressure, Temperature, Humidity, WindSpeed, WindDirection,
+NumRounds, BestGroup, BestGroupRange, Notes, ManualMeanVelocity,
+ManualStdDev, ManualExtremeSpread and TestShotList / TestShot.
+Its Pressure is environmental barometric pressure; a TestShot or
+ChargeTest Pressure is a different measurement. Humidity is a fraction
+between 0 and 1 in the model.
+
+AmmoTest: TestDate, optional FirearmIdentity, BarrelLength, Twist, NumRounds,
+BestGroup, BestGroupRange, MuzzleVelocity, Notes and TestShotList.
+TestShot: MuzzleVelocity, Pressure, Misfire and Squib. Missing booleans
+normally mean false for newly initialized shot records. Batch test velocity
+and spread can be derived from valid shot velocities or, when insufficient
+shots exist, the manual summary fields. The summaries and shot list are not
+necessarily independent observations.
+
+Preferences holds application configuration rather than inventory, including
+IgnoreBrassCost, KeepZeroAmmoIndefinitely, ShowArchivedAmmo and many display,
+sort, cost and tracking settings. It can contain nested values such as
+points, sizes and colors; some fields can be repeated, including
+IgnoreBrassCost. Preserve repetitions. An omitted boolean does not always
+mean its effective runtime default was false: some preferences initialize to
+true and older binary fields have compatibility handling. Preferences may
+also expose local paths.
+
+5. TRANSACTIONS AND ANALYSIS
+-----------------------------
+
+TransactionList / Transaction fields: TransactionType, a nested supply
+identity, Source, Date, Quantity, Cost, Tax, Shipping, BatchID, Archived,
+ApplyTax, AutoTrans and Checked. A BatchID of 0 is unlinked. The app rounds
+transaction quantity and monetary values to four decimal places during
+inventory recalculation and may recompute costs for linked batches.
+ApplyTax defaults to true in a newly constructed transaction when the
+element is absent. Current exports write "Yes" or "No". Older exports could
+omit the element, including when false, so absence is ambiguous. Before an
+actual import or recovery, the current app asks once whether to apply tax to
+all such legacy transactions; Cancel aborts before imported data is changed.
+Count-only preview does not prompt or alter the database.
+
+The binary enum ordinal and XML spellings are:
+
+ Binary value  Meaning           Exported XML           Legacy description
+ 0             Purchase          Add Purchase           Purchase
+ 1             SetStockLevel     Add Initial Stock      Initial Stock
+ 2             AddStock          Increase Stock          Increase Stock
+ 3             ReduceStock       Reduce Stock            Reduce Stock
+ 4             Fired             Record Fired Ammo       Fired Ammo
+
+An external reader should map both XML spellings to the same meaning and
+reject or retain unknown strings rather than silently categorizing them.
+The current app's XML importer recognizes both spellings in this table and
+rejects unknown transaction names before importing. Older versions
+interpreted "Record Fired Ammo" and "Add Initial Stock" as Purchase. Do not
+use older app versions to import these values or assume a transaction
+imported by an older version retains its original type.
+
+To reproduce the inventory calculation, initialize on-hand to zero for
+each supply and add Purchase, AddStock and SetStockLevel quantities; subtract
+ReduceStock and Fired quantities. The app treats SetStockLevel as an additive
+initial-stock entry, despite its name, and normalizes its transaction date
+to 2010-01-01 during recalculation. It processes archived transactions too;
+archive is not a deletion or an instruction to exclude from stock. Partial
+exports or omitted/deleted transactions cannot reconstruct a complete stock
+history. Do not add the supply's separate Quantity field to this sum.
+
+Fired Ammo Analysis's fired mode sums Fired transactions under ammo records,
+by transaction date, for an inclusive date range. It resolves components
+through the ammo's current BatchID and current batch/load; missing batch
+details are unknown, not zero. Factory/unlinked ammo can still provide
+caliber and bullet weight. Component-use mode separately counts
+ReduceStock transactions on bullet, case, powder and primer supplies,
+including manual reductions, using each transaction's own date and linked
+batch if present. The two modes measure different events; do not sum them
+together as if each row were a fired round. Deleted history cannot be
+recovered from these calculations.
+
+Powder stock and component transaction quantities are in grains; a batch
+creates a powder reduction equal to PowderWeight times NumRounds.
+Bullet, case and primer reductions are item counts; fired ammo is in rounds.
+Dimensions, velocities, environmental values, costs and other quantities
+must be interpreted using their specific model and unit conversion code;
+the export does not attach a unit to every value. In particular bullet/shot
+weight presentation can depend on firearm type. Do not infer units from the
+current UI locale or reuse the interpretation of one Pressure field for all
+other Pressure fields.
+
+6. KNOWN XML LIMITATIONS
+------------------------
+
+* Binary data is the authoritative richer representation. A "complete" XML
+  export is not a complete binary snapshot; model members and historical
+  fields may be absent. The current full XML writer includes ToolList. Partial
+  XML exports have a separate Tools option; CSV behavior is unchanged.
+  Preserve the binary and do not claim a complete XML round trip.
+* Older gear and tool exports could omit subtype details or write Tax into
+  Shipping rather than the shipping value. The original shipping value and
+  unexported subtype fields cannot be recovered from those files. Current
+  XML gear records use Gear wrappers and preserve supported subtype fields;
+  tool records use Tool wrappers and preserve ToolType. Older files may use
+  direct Scope or RedDot elements, which the importer also accepts.
+* Date/time precision, culture, missing elements, current identity links,
+  partial export selection, and historical writer defects can all change or
+  lose information. XML alone may not establish whether an absent field was
+  false, unknown, omitted by an older version, or never exported. Keep
+  provenance and report unresolved/ambiguous values.
+
+The manual import preview offers separate selections for parent records,
+nested ammo tests and caliber associations, tools, and transactions. Nested
+records can be imported into already-matching parent records without
+re-importing those parents. Transaction import is independently selectable.
+The preview's count-only pass does not apply the selected data.
+
+7. IMPLEMENTATION REFERENCES
+-----------------------------
+
+Paths below are relative to the directory containing this specification.
+  ReloadersWorkShop\cDataFiles.cs                 binary load/save, paths,
+                                                   recovery export
+  ReloadersWorkShop.Preferences\cPreferences.cs   preferences, data path
+  ReloadersWorkShop\cRWXMLDocument.cs             XML root, list selection,
+                                                   enum conversion, import
+  ReloadersWorkShop\cSupply.cs                    shared supply and inventory
+  ReloadersWorkShop\cTransaction.cs               transaction types and XML
+  ReloadersWorkShop\cLoad.cs, cBatch.cs, cAmmo.cs identities and records
+  ReloadersWorkShop\cBatchTest.cs, cAmmoTest.cs,
+    cChargeTest.cs, cTestShot.cs                  tests and shot data
+  ReloadersWorkShop\cFiredAmmoAnalysisForm.cs     analysis semantics
+  ReloadersWorkShop\cMainForm.cs                  batch transactions
+  ..\Original App\CommonLib.dll, type
+    ReloadersWorkShop.cXMLDocument                scalar XML helper
+
+Use the source for exact identity comparison, subtype fields, conversions,
+constructor defaults, validation, and historical aliases. Validate any
+external reader against synthetic files, including multiple cultures, absent
+fields, all five transaction types, unresolved references, archived records,
+and data that the XML writer cannot preserve.

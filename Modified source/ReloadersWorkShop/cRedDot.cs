@@ -94,20 +94,38 @@ public class cRedDot : cGear
 
 	public override void Export(cRWXMLDocument XMLDocument, XmlElement XMLParentElement, bool fIdentityOnly = false)
 	{
-		string exportName = ExportName;
-		if (fIdentityOnly)
-		{
-			exportName += "Identity";
-		}
-		XmlElement xmlElement = XMLDocument.CreateElement(ExportName, XMLParentElement);
-		base.Export(XMLDocument, xmlElement, fIdentityOnly);
+		base.Export(XMLDocument, XMLParentElement, fIdentityOnly);
 		if (!fIdentityOnly)
 		{
-			XMLDocument.CreateElement("DotMOA", m_dDotMOA, xmlElement);
-			XMLDocument.CreateElement("CowitnessHeight", m_dCowitnessHeight, xmlElement);
-			XMLDocument.CreateElement("TubeDiameter", m_dTubeDiameter, xmlElement);
-			XMLDocument.CreateElement("Battery", m_strBattery, xmlElement);
+			XMLDocument.CreateElement("DotMOA", m_dDotMOA, XMLParentElement);
+			XMLDocument.CreateElement("CowitnessHeight", m_dCowitnessHeight, XMLParentElement);
+			XMLDocument.CreateElement("TubeDiameter", m_dTubeDiameter, XMLParentElement);
+			XMLDocument.CreateElement("Battery", m_strBattery, XMLParentElement);
 		}
+	}
+
+	public override bool Import(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
+	{
+		base.Import(XMLDocument, XMLThisNode, DataFiles);
+		for (XmlNode xmlNode = XMLThisNode.FirstChild; xmlNode != null; xmlNode = xmlNode.NextSibling)
+		{
+			switch (xmlNode.Name)
+			{
+			case "DotMOA":
+				XMLDocument.Import(xmlNode, out m_dDotMOA);
+				break;
+			case "CowitnessHeight":
+				XMLDocument.Import(xmlNode, out m_dCowitnessHeight);
+				break;
+			case "TubeDiameter":
+				XMLDocument.Import(xmlNode, out m_dTubeDiameter);
+				break;
+			case "Battery":
+				XMLDocument.Import(xmlNode, out m_strBattery);
+				break;
+			}
+		}
+		return Validate();
 	}
 
 	public override string ToString()

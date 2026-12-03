@@ -97,6 +97,8 @@ public class cPreferencesForm : Form
 
 	private CheckBox IgnoreBrassCostCheckBox;
 
+	private CheckBox KeepZeroAmmoCheckBox;
+
 	private CheckBox TrackReloadsCheckBox;
 
 	private CheckBox TrackInventoryCheckBox;
@@ -216,6 +218,22 @@ public class cPreferencesForm : Form
 		InitializeComponent();
 		m_DataFiles = Datafiles;
 		m_MainForm = MainForm;
+		KeepZeroAmmoCheckBox = new CheckBox
+		{
+			Text = "Keep zero-quantity ammo indefinitely",
+			AutoSize = true,
+			Location = new Point(145, 20),
+			Font = new Font("Microsoft Sans Serif", 8.25f),
+			ForeColor = SystemColors.ControlText,
+			Checked = m_DataFiles.Preferences.KeepZeroAmmoIndefinitely
+		};
+		KeepZeroAmmoCheckBox.CheckedChanged += (sender, args) =>
+		{
+			m_DataFiles.Preferences.KeepZeroAmmoIndefinitely = KeepZeroAmmoCheckBox.Checked;
+			ReloadKeepDaysTextBox.Enabled = !KeepZeroAmmoCheckBox.Checked;
+		};
+		InventoryGroupBox.Controls.Add(KeepZeroAmmoCheckBox);
+		ReloadKeepDaysTextBox.Enabled = !KeepZeroAmmoCheckBox.Checked;
 		SetClientSizeCore(InventoryGroupBox.Location.X + InventoryGroupBox.Width + 10, CloseButton.Location.Y + CloseButton.Height + 20);
 		AutoCheckCheckBox.Click += OnAutoCheckClicked;
 		AutoCheckNonZeroCheckBox.Click += OnAutoCheckNonZeroClicked;

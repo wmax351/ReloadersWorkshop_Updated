@@ -40,6 +40,8 @@ public class cDataFiles
 
 	private Form m_MainForm;
 
+	private bool m_fCanSave = true;
+
 	private cBatchList m_BatchList;
 
 	private cBulletList m_BulletList;
@@ -184,6 +186,8 @@ public class cDataFiles
 
 	public cGearList GearList => m_GearList;
 
+	public bool CanSave => m_fCanSave;
+
 	public DateTime LastTransactionDate
 	{
 		get
@@ -286,6 +290,18 @@ public class cDataFiles
 
 	public cDataFiles()
 	{
+		m_BatchList = new cBatchList();
+		m_BulletList = new cBulletList();
+		m_CaliberList = new cCaliberList();
+		m_CaseList = new cCaseList();
+		m_FirearmList = new cFirearmList();
+		m_LoadList = new cLoadList();
+		m_ManufacturerList = new cManufacturerList();
+		m_PowderList = new cPowderList();
+		m_PrimerList = new cPrimerList();
+		m_AmmoList = new cAmmoList();
+		m_GearList = new cGearList();
+		m_ToolList = new cToolList();
 	}
 
 	public cDataFiles(Form MainForm)
@@ -981,6 +997,10 @@ public class cDataFiles
 
 	public void ExportRecoveryFile()
 	{
+		if (!m_fCanSave)
+		{
+			return;
+		}
 		cRWXMLDocument cRWXMLDocument2 = new cRWXMLDocument(this);
 		try
 		{
@@ -1051,7 +1071,7 @@ public class cDataFiles
 
 	public string GetDataPath()
 	{
-		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		string text = cPreferences.GetApplicationDataPath();
 		Directory.CreateDirectory(text);
 		Preferences.DataFolder = text;
 		Preferences.TempDataFolder = text;
@@ -1387,6 +1407,7 @@ public class cDataFiles
 	public bool LoadDataFile(string strPath = null, bool fRestore = false)
 	{
 		bool flag = true;
+		m_fCanSave = false;
 		Stream stream = null;
 		string text = "";
 		string text2 = "";
@@ -1474,10 +1495,17 @@ public class cDataFiles
 							stream = null;
 						}
 						MessageBox.Show(string.Concat($"An error was encountered while reading the {Application.ProductName} data file!  This can be caused by a recent update with an incompatible data format." + string.Format("\n\nFortunately, a data recovery file exists for just such an occurence.\n\nThis recovery file will now be used to restore your data.", Application.ProductName), "\n\nClick OK to continue..."), "Data File Load Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1);
-						Clear();
 						try
 						{
-							new cRWXMLDocument(this).Import(Path.Combine(GetDataPath(), "RWDataRecovery.xml"));
+							cRWXMLDocument recoveryDocument = new cRWXMLDocument(this);
+							recoveryDocument.Load(Path.Combine(GetDataPath(), "RWDataRecovery.xml"));
+							recoveryDocument.PreflightTransactions(fCountOnly: false, importTransactions: true, LegacyApplyTaxPrompt: null);
+							Clear();
+							if (!recoveryDocument.Import())
+							{
+								flag = false;
+								MessageBox.Show("The recovery file was not imported. The existing database and recovery file have been left unchanged.", "Recovery Not Applied", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+							}
 						}
 						catch (Exception ex)
 						{
@@ -1497,6 +1525,10 @@ public class cDataFiles
 						{
 							flag = false;
 						}
+						else if (!fRestore)
+						{
+							flag = false;
+						}
 					}
 				}
 			}
@@ -1506,6 +1538,11 @@ public class cDataFiles
 			if (fRestore)
 			{
 				MessageBox.Show($"Error while restoring backup!!  {Path.GetFileName(text)} could not be opened.", "Restore Backup Error", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				flag = false;
+			}
+			else if (File.Exists(text))
+			{
+				MessageBox.Show($"The data file {Path.GetFileName(text)} could not be opened. It will not be overwritten.", "Data File Load Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				flag = false;
 			}
 		}
@@ -1598,6 +1635,7 @@ public class cDataFiles
 			}
 			SetNextBatchID();
 		}
+		m_fCanSave = flag;
 		return flag;
 	}
 
@@ -1836,7 +1874,7 @@ public class cDataFiles
 		m_AmmoList.RecalulateInventory(this);
 	}
 
-	public void Reset()
+	public void Reset(bool fSave = true)
 	{
 		m_BatchList.Clear();
 		m_LoadList.Clear();
@@ -1871,7 +1909,10 @@ public class cDataFiles
 			manufacturer.WebSiteVisited = false;
 		}
 		cPreferences.Reset();
-		Save();
+		if (fSave)
+		{
+			Save();
+		}
 	}
 
 	public void ResetBatches()
@@ -1934,6 +1975,10 @@ public class cDataFiles
 
 	public bool Save(string strFilePath = null)
 	{
+		if (!m_fCanSave)
+		{
+			return false;
+		}
 		Stream stream = null;
 		bool result = true;
 		try

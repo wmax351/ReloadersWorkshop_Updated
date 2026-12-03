@@ -19,6 +19,8 @@
   </PropertyGroup>
   <ItemGroup />
   <ItemGroup>
+    <Compile Remove="Launcher\**\*.cs" />
+    <EmbeddedResource Remove="Launcher\**\*.resx" />
     <Compile Remove="ReloadersWorkShop\cYouTubeForm.cs" />
     <EmbeddedResource Remove="ReloadersWorkShop.cYouTubeForm.resx" />
   </ItemGroup>

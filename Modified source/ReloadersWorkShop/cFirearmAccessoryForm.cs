@@ -369,14 +369,7 @@ public class cFirearmAccessoryForm : Form
 
 	public cGear CreateGearObject(cGear.eGearTypes eType)
 	{
-		return eType switch
-		{
-			cGear.eGearTypes.Light => new cLight(), 
-			cGear.eGearTypes.Magnifier => new cMagnifier(), 
-			cGear.eGearTypes.RedDot => new cRedDot(), 
-			cGear.eGearTypes.Scope => new cScope(), 
-			_ => new cGear(eType), 
-		};
+		return cGear.CreateGearObject(eType);
 	}
 
 	public void OnDescriptionChanged(object sender, EventArgs args)

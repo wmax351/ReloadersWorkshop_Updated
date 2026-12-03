@@ -13,7 +13,7 @@ public class cExportForm : Form
 {
 	private cDataFiles m_DataFiles;
 
-	private string m_strFilePath = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data", "Exported Data", "RWData.csv");
+	private string m_strFilePath;
 
 	private bool m_fDev;
 
@@ -59,6 +59,8 @@ public class cExportForm : Form
 
 	private CheckBox PartsCheckBox;
 
+	private CheckBox ToolsCheckBox;
+
 	private CheckBox FullDataDumpCheckBox;
 
 	private Label XMLPreferencesLabel;
@@ -83,6 +85,7 @@ public class cExportForm : Form
 	public cExportForm(cDataFiles DataFiles, bool fDev = false)
 	{
 		InitializeComponent();
+		m_strFilePath = Path.Combine(DataFiles.GetDataPath(), "Exported Data", "RWData.csv");
 		if (!Directory.Exists(Path.GetDirectoryName(m_strFilePath)))
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(m_strFilePath));
@@ -106,6 +109,7 @@ public class cExportForm : Form
 		CalibersCheckBox.Click += OnFilterClicked;
 		FirearmsCheckBox.Click += OnFilterClicked;
 		PartsCheckBox.Click += OnFilterClicked;
+		ToolsCheckBox.Click += OnFilterClicked;
 		BulletsCheckBox.Click += OnFilterClicked;
 		CasesCheckBox.Click += OnFilterClicked;
 		PowdersCheckBox.Click += OnFilterClicked;
@@ -246,6 +250,7 @@ public class cExportForm : Form
 		cRWXMLDocument2.IncludePowders = PowdersCheckBox.Checked;
 		cRWXMLDocument2.IncludePrimers = PrimersCheckBox.Checked;
 		cRWXMLDocument2.IncludeParts = PartsCheckBox.Checked;
+		cRWXMLDocument2.IncludeTools = ToolsCheckBox.Checked;
 		cRWXMLDocument2.Export(FullDataDumpCheckBox.Checked, DatabaseUpdateCheckBox.Checked);
 		return cRWXMLDocument2;
 	}
@@ -317,6 +322,7 @@ public class cExportForm : Form
 			CalibersCheckBox.Checked = true;
 			FirearmsCheckBox.Checked = true;
 			PartsCheckBox.Checked = true;
+			ToolsCheckBox.Checked = true;
 			BulletsCheckBox.Checked = true;
 			CasesCheckBox.Checked = true;
 			PrimersCheckBox.Checked = true;
@@ -328,6 +334,7 @@ public class cExportForm : Form
 			CalibersCheckBox.Enabled = false;
 			FirearmsCheckBox.Enabled = false;
 			PartsCheckBox.Enabled = false;
+			ToolsCheckBox.Enabled = false;
 			BulletsCheckBox.Enabled = false;
 			CasesCheckBox.Enabled = false;
 			PrimersCheckBox.Enabled = false;
@@ -344,6 +351,7 @@ public class cExportForm : Form
 			CalibersCheckBox.Checked = true;
 			FirearmsCheckBox.Checked = false;
 			PartsCheckBox.Checked = false;
+			ToolsCheckBox.Checked = false;
 			BulletsCheckBox.Checked = true;
 			CasesCheckBox.Checked = true;
 			PrimersCheckBox.Checked = true;
@@ -355,6 +363,7 @@ public class cExportForm : Form
 			CalibersCheckBox.Enabled = false;
 			FirearmsCheckBox.Enabled = false;
 			PartsCheckBox.Enabled = false;
+			ToolsCheckBox.Enabled = false;
 			BulletsCheckBox.Enabled = false;
 			CasesCheckBox.Enabled = false;
 			PrimersCheckBox.Enabled = false;
@@ -371,6 +380,7 @@ public class cExportForm : Form
 			CalibersCheckBox.Enabled = true;
 			FirearmsCheckBox.Enabled = true;
 			PartsCheckBox.Enabled = true;
+			ToolsCheckBox.Enabled = FileTypeCombo.SelectedIndex == 1;
 			BulletsCheckBox.Enabled = true;
 			CasesCheckBox.Enabled = true;
 			PrimersCheckBox.Enabled = true;
@@ -385,7 +395,7 @@ public class cExportForm : Form
 		{
 			flag = false;
 		}
-		if (!ManufacturersCheckBox.Checked && !CalibersCheckBox.Checked && !FirearmsCheckBox.Checked && !AmmoCheckBox.Checked && !BulletsCheckBox.Checked && !CasesCheckBox.Checked && !PowdersCheckBox.Checked && !PrimersCheckBox.Checked && !LoadsCheckBox.Checked && !BatchesCheckBox.Checked && !PartsCheckBox.Checked)
+		if (!ManufacturersCheckBox.Checked && !CalibersCheckBox.Checked && !FirearmsCheckBox.Checked && !AmmoCheckBox.Checked && !BulletsCheckBox.Checked && !CasesCheckBox.Checked && !PowdersCheckBox.Checked && !PrimersCheckBox.Checked && !LoadsCheckBox.Checked && !BatchesCheckBox.Checked && !PartsCheckBox.Checked && (FileTypeCombo.SelectedIndex != 1 || !ToolsCheckBox.Checked))
 		{
 			flag = false;
 		}
@@ -414,6 +424,7 @@ public class cExportForm : Form
 		this.XMLPreferencesLabel = new System.Windows.Forms.Label();
 		this.FullDataDumpCheckBox = new System.Windows.Forms.CheckBox();
 		this.PartsCheckBox = new System.Windows.Forms.CheckBox();
+		this.ToolsCheckBox = new System.Windows.Forms.CheckBox();
 		this.AmmoCheckBox = new System.Windows.Forms.CheckBox();
 		this.BatchesCheckBox = new System.Windows.Forms.CheckBox();
 		this.LoadsCheckBox = new System.Windows.Forms.CheckBox();
@@ -499,6 +510,7 @@ public class cExportForm : Form
 		this.groupBox2.Controls.Add(this.XMLPreferencesLabel);
 		this.groupBox2.Controls.Add(this.FullDataDumpCheckBox);
 		this.groupBox2.Controls.Add(this.PartsCheckBox);
+		this.groupBox2.Controls.Add(this.ToolsCheckBox);
 		this.groupBox2.Controls.Add(this.AmmoCheckBox);
 		this.groupBox2.Controls.Add(this.BatchesCheckBox);
 		this.groupBox2.Controls.Add(this.LoadsCheckBox);
@@ -513,7 +525,7 @@ public class cExportForm : Form
 		this.groupBox2.ForeColor = System.Drawing.SystemColors.HotTrack;
 		this.groupBox2.Location = new System.Drawing.Point(12, 103);
 		this.groupBox2.Name = "groupBox2";
-		this.groupBox2.Size = new System.Drawing.Size(529, 122);
+		this.groupBox2.Size = new System.Drawing.Size(529, 137);
 		this.groupBox2.TabIndex = 5;
 		this.groupBox2.TabStop = false;
 		this.groupBox2.Text = "Filters";
@@ -545,6 +557,17 @@ public class cExportForm : Form
 		this.PartsCheckBox.TabIndex = 12;
 		this.PartsCheckBox.Text = "Parts && Accessories";
 		this.PartsCheckBox.UseVisualStyleBackColor = true;
+		this.ToolsCheckBox.AutoSize = true;
+		this.ToolsCheckBox.Checked = true;
+		this.ToolsCheckBox.CheckState = System.Windows.Forms.CheckState.Checked;
+		this.ToolsCheckBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
+		this.ToolsCheckBox.ForeColor = System.Drawing.SystemColors.ControlText;
+		this.ToolsCheckBox.Location = new System.Drawing.Point(219, 111);
+		this.ToolsCheckBox.Name = "ToolsCheckBox";
+		this.ToolsCheckBox.Size = new System.Drawing.Size(54, 17);
+		this.ToolsCheckBox.TabIndex = 16;
+		this.ToolsCheckBox.Text = "Tools";
+		this.ToolsCheckBox.UseVisualStyleBackColor = true;
 		this.AmmoCheckBox.AutoSize = true;
 		this.AmmoCheckBox.Checked = true;
 		this.AmmoCheckBox.CheckState = System.Windows.Forms.CheckState.Checked;

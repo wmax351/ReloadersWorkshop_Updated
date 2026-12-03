@@ -861,6 +861,7 @@ public class cBatch : IComparable
 		XMLDocument.CreateElement("NumRounds", m_nNumRounds, xmlElement);
 		XMLDocument.CreateElement("CasesFired", m_nTimesFired, xmlElement);
 		XMLDocument.CreateElement("COAL", m_dCOL, xmlElement);
+		XMLDocument.CreateElement("CBTO", m_dCBTO, xmlElement);
 		XMLDocument.CreateElement("HeadSpace", m_dHeadSpace, xmlElement);
 		XMLDocument.CreateElement("NeckSize", m_dNeckSize, xmlElement);
 		XMLDocument.CreateElement("NeckWall", m_dNeckWall, xmlElement);

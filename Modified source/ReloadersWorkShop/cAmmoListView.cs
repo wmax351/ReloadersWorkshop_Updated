@@ -220,7 +220,7 @@ public class cAmmoListView : cListView
 	public void SetAmmoData(ListViewItem Item, cAmmo Ammo)
 	{
 		Item.SubItems.Clear();
-		Item.Text = ((Ammo.Manufacturer != null) ? Ammo.Manufacturer.ToString() : "Reloads");
+		Item.Text = ((Ammo.Manufacturer != null) ? Ammo.Manufacturer.ToString() : "Reloads") + (Ammo.Archived ? " (Archived)" : "");
 		Item.Group = Groups[(int)Ammo.FirearmType];
 		Item.Tag = Ammo;
 		Item.Checked = Ammo.Checked;
@@ -278,6 +278,10 @@ public class cAmmoListView : cListView
 
 	public bool VerifyAmmo(cAmmo Ammo)
 	{
+		if (Ammo.Archived && !m_DataFiles.Preferences.ShowArchivedAmmo)
+		{
+			return false;
+		}
 		if (m_eFirearmType != cFirearm.eFireArmType.None && Ammo.FirearmType != m_eFirearmType)
 		{
 			return false;

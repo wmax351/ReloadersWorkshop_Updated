@@ -31,7 +31,7 @@ internal class ReloadersWorkShopProgram
 			return;
 		}
 		bool createdNew = true;
-		using (new Mutex(initiallyOwned: true, "ReloadersWorkShop", out createdNew))
+		using (new Mutex(initiallyOwned: true, "ReloadersWorkShopModified", out createdNew))
 		{
 			if (createdNew)
 			{
@@ -46,16 +46,7 @@ internal class ReloadersWorkShopProgram
 					return;
 				}
 			}
-			Process currentProcess = Process.GetCurrentProcess();
-			Process[] processesByName = Process.GetProcessesByName(currentProcess.ProcessName);
-			foreach (Process process in processesByName)
-			{
-				if (process.Id != currentProcess.Id)
-				{
-					NativeMethods.SetForegroundWindow(process.MainWindowHandle);
-					break;
-				}
-			}
+			MessageBox.Show("The modified application is already running.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Information);
 		}
 	}
 }

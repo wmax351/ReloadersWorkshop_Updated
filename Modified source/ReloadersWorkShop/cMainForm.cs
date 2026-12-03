@@ -18,7 +18,7 @@ using ReloadersWorkShop.Properties;
 
 namespace ReloadersWorkShop;
 
-public class cMainForm : Form
+public partial class cMainForm : Form
 {
 	private cToolListView m_ToolsListView;
 
@@ -3719,6 +3719,7 @@ public class cMainForm : Form
 			UnarchiveCheckedButton.Click += OnUnarchiveChecked;
 			PrintCheckedBatchLabelsButton.Click += OnPrintCheckedBatchLabelsClicked;
 			ShowArchivedBatchesCheckBox.Click += OnShowArchivedBatchesClicked;
+			InitializeBatchBulkControls();
 			AddBatchButton.Click += OnAddBatch;
 			EditBatchButton.Click += OnEditBatch;
 			RemoveBatchButton.Click += OnRemoveBatch;
@@ -4681,6 +4682,7 @@ public class cMainForm : Form
 			ViewAmmoInventoryButton.Click += OnViewInventoryActivity;
 			AmmoCostAnalysisButton.Click += OnPrintCostAnalysisClicked;
 			m_AmmoListView.ItemChecked += OnAmmoItemChecked;
+			InitializeAmmoBulkControls();
 			PruneReloads();
 			m_fAmmoTabInitialized = true;
 		}
@@ -4689,9 +4691,9 @@ public class cMainForm : Form
 		AmmunitionCaliberCombo.SelectedIndex = 0;
 		AmmunitionManufacturerCombo.SelectedIndex = 0;
 		AmmoNonZeroCheckBox.Visible = m_DataFiles.Preferences.TrackInventory;
-		AmmoNonZeroCheckBox.Checked = false;
+		AmmoNonZeroCheckBox.Checked = m_DataFiles.Preferences.AmmoNonZeroFilter;
 		AmmoMinStockCheckBox.Visible = m_DataFiles.Preferences.TrackInventory;
-		AmmoMinStockCheckBox.Checked = false;
+		AmmoMinStockCheckBox.Checked = m_DataFiles.Preferences.AmmoMinStockFilter;
 		AmmoShowCostPerBoxCheckBox.Visible = m_DataFiles.Preferences.TrackInventory;
 		AmmoShowCostPerBoxCheckBox.Checked = m_DataFiles.Preferences.AmmoShowCostPerBox;
 		AmmoInventoryGroup.Visible = m_DataFiles.Preferences.TrackInventory;
@@ -4989,13 +4991,17 @@ public class cMainForm : Form
 
 	private void PruneReloads()
 	{
+		if (m_DataFiles.Preferences.KeepZeroAmmoIndefinitely)
+		{
+			return;
+		}
 		bool flag = true;
 		while (flag)
 		{
 			flag = false;
 			foreach (cAmmo ammo in m_DataFiles.AmmoList)
 			{
-				if ((!ammo.Reload && ammo.BatchID == 0) || m_DataFiles.SupplyQuantity(ammo) != 0.0)
+				if (ammo.Archived || (!ammo.Reload && ammo.BatchID == 0) || m_DataFiles.SupplyQuantity(ammo) != 0.0)
 				{
 					continue;
 				}
@@ -5990,6 +5996,7 @@ public class cMainForm : Form
 			LoadShoppingListButton.Click += OnShoppingListClicked;
 			LoadDataSelectAllButton.Click += OnLoadDataSelectAllClicked;
 			LoadDataDeselectAllButton.Click += OnLoadDataDeselectAllClicked;
+			InitializeLoadArchiveControls();
 			m_fLoadDataTabInitialized = true;
 		}
 		m_LoadDataListView.SetColumns();
@@ -7659,6 +7666,8 @@ public class cMainForm : Form
 	public cMainForm(bool fDev)
 	{
 		InitializeComponent();
+		HelpProgramUpdateMenuItem.Visible = false;
+		HelpDataUpdateMenuItem.Visible = false;
 		m_fDev = fDev;
 		Text = $"{Application.ProductName} - v{Application.ProductVersion}";
 		m_DataFiles = new cDataFiles(this);
@@ -7835,7 +7844,10 @@ public class cMainForm : Form
 
 	public void InitializeAllTabs()
 	{
-		m_DataFiles.CleanBackups();
+		if (m_DataFiles.CanSave)
+		{
+			m_DataFiles.CleanBackups();
+		}
 		InitializeManufacturerTab();
 		InitializeCaliberTab();
 		InitializeFirearmTab();
@@ -7849,7 +7861,10 @@ public class cMainForm : Form
 
 	protected void OnAutoSave(object sender, EventArgs args)
 	{
-		m_DataFiles.Save();
+		if (m_DataFiles.CanSave)
+		{
+			m_DataFiles.Save();
+		}
 	}
 
 	private void OnEditClicked(object sender, EventArgs e)
@@ -8221,14 +8236,25 @@ public class cMainForm : Form
 			try
 			{
 				cRWXMLDocument2.Load(fileName);
+				if (!cRWXMLDocument2.Import(fMerge: true, fCountOnly: true))
+				{
+					throw new InvalidDataException("The selected XML file could not be previewed.");
+				}
+				using cImportForm importForm = new cImportForm(cRWXMLDocument2);
+				if (importForm.ShowDialog(this) == DialogResult.OK)
+				{
+					InitializeAllTabs();
+					if (!m_DataFiles.Save())
+					{
+						MessageBox.Show("The imported data could not be saved.", "Import Save Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					}
+				}
 			}
 			catch (Exception ex)
 			{
 				MessageBox.Show(ex.Message, "XML Import Error", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			cRWXMLDocument2.Import(fMerge: true, fCountOnly: true);
-			new cImportForm(cRWXMLDocument2).ShowDialog();
 		}
 	}
 
@@ -8281,14 +8307,17 @@ public class cMainForm : Form
 			m_DataFiles.Preferences.MainFormSize = Size;
 		}
 		m_DataFiles.Preferences.Maximized = WindowState == FormWindowState.Maximized;
-		m_DataFiles.Save();
-		m_DataFiles.ExportRecoveryFile();
-		if (m_DataFiles.Preferences.BackupOK && m_DataFiles.Preferences.AutoBackup)
+		if (m_DataFiles.CanSave)
 		{
-			DateTime now = DateTime.Now;
-			string path = $"Backup {now.Year}-{now.Month:00}-{now.Day:00} at {now.Hour:00}{now.Minute:00}{now.Second:00}.rwb";
-			string strFilePath = Path.Combine(m_DataFiles.Preferences.BackupFolder, path);
-			m_DataFiles.Save(strFilePath);
+			m_DataFiles.Save();
+			m_DataFiles.ExportRecoveryFile();
+			if (m_DataFiles.Preferences.BackupOK && m_DataFiles.Preferences.AutoBackup)
+			{
+				DateTime now = DateTime.Now;
+				string path = $"Backup {now.Year}-{now.Month:00}-{now.Day:00} at {now.Hour:00}{now.Minute:00}{now.Second:00}.rwb";
+				string strFilePath = Path.Combine(m_DataFiles.Preferences.BackupFolder, path);
+				m_DataFiles.Save(strFilePath);
+			}
 		}
 		base.OnFormClosing(e);
 	}
@@ -8674,7 +8703,7 @@ public class cMainForm : Form
 		num3 += ViewLoadButton.Width + num2;
 		RemoveLoadButton.Location = new Point(num3, num);
 		LoadDataListViewInfoLabel.Size = new Size(ClientRectangle.Width, LoadDataListViewInfoLabel.Height);
-		m_LoadDataListView.Location = new Point(6, LoadDataListViewInfoLabel.Location.Y + LoadDataListViewInfoLabel.Height + 6);
+		m_LoadDataListView.Location = new Point(6, m_LoadArchivePanel.Bottom + 6);
 		m_LoadDataListView.Size = new Size(MainTabControl.Width - 26, num - m_LoadDataListView.Location.Y - 20);
 		num = ClientRectangle.Height - 20 - AddBatchButton.Height - MainMenu.Height - MainTabControl.ItemSize.Height;
 		num2 = (MainTabControl.Width / 4 - (AddBatchButton.Width + EditBatchButton.Width + RemoveBatchButton.Width + ViewBatchButton.Width)) / 2;
@@ -8691,7 +8720,7 @@ public class cMainForm : Form
 		num3 += ViewBatchButton.Width + num2;
 		RemoveBatchButton.Location = new Point(num3, num);
 		BatchNotTrackedLabel.Location = new Point(10, num);
-		m_BatchListView.Location = new Point(6, BatchFiltersGroupBox.Location.Y + BatchFiltersGroupBox.Height + 6);
+		m_BatchListView.Location = new Point(6, m_BatchBulkPanel.Bottom + 6);
 		m_BatchListView.Size = new Size(MainTabControl.Width - 20, num - m_BatchListView.Location.Y - 20);
 		num = ClientRectangle.Height - 20 - AddAmmoButton.Height - MainMenu.Height - MainTabControl.ItemSize.Height;
 		num2 = (ClientRectangle.Width / 4 - (AddAmmoButton.Width + EditAmmoButton.Width + RemoveAmmoButton.Width + ViewAmmoButton.Width)) / 2;
@@ -8707,7 +8736,7 @@ public class cMainForm : Form
 		ViewAmmoButton.Location = new Point(num3, num);
 		num3 += ViewAmmoButton.Width + num2;
 		RemoveAmmoButton.Location = new Point(num3, num);
-		m_AmmoListView.Location = new Point(7, AmmoPrintOptionsGroupBox.Location.Y + AmmoPrintOptionsGroupBox.Height + 6);
+		m_AmmoListView.Location = new Point(7, m_AmmoBulkPanel.Bottom + 6);
 		m_AmmoListView.Size = new Size(ClientRectangle.Width - 24, num - m_AmmoListView.Location.Y - 20);
 		num = ClientRectangle.Height - 20 - AddLoadButton.Height - MainMenu.Height - ((MainTabControl.ItemSize.Height == 0) ? 21 : MainTabControl.ItemSize.Height);
 		num2 = (MainTabControl.Width / 4 - (AddToolButton.Width + EditToolButton.Width + RemoveToolButton.Width + ViewToolButton.Width)) / 2;

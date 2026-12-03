@@ -164,6 +164,7 @@ public class cAmmoForm : Form
 				m_Ammo.BallisticCoefficient = 0.0;
 				m_Ammo.BatchID = 0;
 				m_Ammo.Reload = false;
+				m_Ammo.Archived = false;
 				m_Ammo.ResetAllInventoryData();
 				m_Ammo.TestList.Clear();
 				OKButton.ButtonType = cOKButton.eButtonTypes.Add;

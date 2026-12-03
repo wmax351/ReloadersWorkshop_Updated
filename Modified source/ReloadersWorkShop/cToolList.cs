@@ -92,7 +92,8 @@ public class cToolList : List<cTool>
 		using Enumerator enumerator = GetEnumerator();
 		while (enumerator.MoveNext())
 		{
-			enumerator.Current.Export(XMLDocument, xMLThisElement);
+			XmlElement xmlTool = XMLDocument.CreateElement("Tool", xMLThisElement);
+			enumerator.Current.Export(XMLDocument, xmlTool);
 		}
 	}
 

@@ -487,28 +487,48 @@ public class cTransaction : IComparable
 
 	public static eTransactionType TransactionDescriptionFromString(string strString)
 	{
-		return strString switch
+		if (TryTransactionTypeFromString(strString, out eTransactionType eType))
 		{
-			"Purchase" => eTransactionType.Purchase, 
-			"Increase Stock" => eTransactionType.AddStock, 
-			"Fired Ammo" => eTransactionType.Fired, 
-			"Reduce Stock" => eTransactionType.ReduceStock, 
-			"Initial Stock" => eTransactionType.SetStockLevel, 
-			_ => eTransactionType.Purchase, 
-		};
+			return eType;
+		}
+		throw new ArgumentException($"Unknown transaction type '{strString}'.", nameof(strString));
 	}
 
 	public static eTransactionType TransactionTypeFromString(string strString)
 	{
-		return strString switch
+		return TransactionDescriptionFromString(strString);
+	}
+
+	public static bool TryTransactionTypeFromString(string strString, out eTransactionType eType)
+	{
+		switch (strString?.Trim())
 		{
-			"Add Purchase" => eTransactionType.Purchase, 
-			"Increase Stock" => eTransactionType.AddStock, 
-			"Record Fired Ammo" => eTransactionType.Fired, 
-			"Reduce Stock" => eTransactionType.ReduceStock, 
-			"Add Initial Stock" => eTransactionType.SetStockLevel, 
-			_ => eTransactionType.Purchase, 
-		};
+		case "Purchase":
+		case "Add Purchase":
+			eType = eTransactionType.Purchase;
+			return true;
+		case "SetStockLevel":
+		case "Initial Stock":
+		case "Add Initial Stock":
+			eType = eTransactionType.SetStockLevel;
+			return true;
+		case "AddStock":
+		case "Increase Stock":
+			eType = eTransactionType.AddStock;
+			return true;
+		case "ReduceStock":
+		case "Reduce Stock":
+			eType = eTransactionType.ReduceStock;
+			return true;
+		case "Fired":
+		case "Fired Ammo":
+		case "Record Fired Ammo":
+			eType = eTransactionType.Fired;
+			return true;
+		default:
+			eType = default;
+			return false;
+		}
 	}
 
 	public static string TransactionTypeString(eTransactionType eTransactionType)
@@ -554,7 +574,7 @@ public class cTransaction : IComparable
 		XMLDocument.CreateElement("Shipping", m_dShipping, xmlElement);
 		XMLDocument.CreateElement("BatchID", m_nBatchID, xmlElement);
 		XMLDocument.CreateElement("Archived", m_fArchived, xmlElement);
-		XMLDocument.CreateElement("ApplyTax", m_fApplyTax, xmlElement);
+		XMLDocument.CreateElement("ApplyTax", m_fApplyTax ? "Yes" : "No", xmlElement);
 		XMLDocument.CreateElement("AutoTrans", m_fAutoTrans, xmlElement);
 		XMLDocument.CreateElement("Checked", m_fChecked, xmlElement);
 	}
@@ -593,7 +613,7 @@ public class cTransaction : IComparable
 				m_fArchived = xmlNode.FirstChild.Value == "Yes";
 				break;
 			case "ApplyTax":
-				m_fApplyTax = xmlNode.FirstChild.Value == "Yes";
+				m_fApplyTax = xmlNode.InnerText.Trim() == "Yes";
 				break;
 			case "AutoTrans":
 				m_fAutoTrans = xmlNode.FirstChild.Value == "Yes";

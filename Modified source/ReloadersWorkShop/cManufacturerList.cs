@@ -81,7 +81,7 @@ public class cManufacturerList : List<cManufacturer>
 		}
 	}
 
-	public void Import(cRWXMLDocument XMLDocument, XmlNode XMLThisNode)
+	public void Import(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, bool fCountOnly = false)
 	{
 		m_nImportCount = 0;
 		m_nNewCount = 0;
@@ -92,7 +92,7 @@ public class cManufacturerList : List<cManufacturer>
 			{
 				cManufacturer cManufacturer2 = new cManufacturer();
 				cManufacturer2.Import(XMLDocument, xmlNode);
-				AddManufacturer(cManufacturer2);
+				AddManufacturer(cManufacturer2, fCountOnly);
 			}
 		}
 	}

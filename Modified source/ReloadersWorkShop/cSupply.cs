@@ -326,7 +326,10 @@ public class cSupply : cPrintObject, IComparable
 				break;
 			case "Transactions":
 			case "TransactionList":
-				m_TransactionList.Import(XMLDocument, xmlNode, DataFiles, this);
+				if (XMLDocument.ImportTransactions)
+				{
+					m_TransactionList.Import(XMLDocument, xmlNode, DataFiles, this);
+				}
 				break;
 			}
 		}

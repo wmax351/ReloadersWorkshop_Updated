@@ -211,6 +211,7 @@ public class cCharge
 				m_fReject = xmlNode.FirstChild.Value == "Yes";
 				break;
 			case "ChargeTestList":
+			case "ChargeTests":
 				m_TestList.Import(XMLDocument, xmlNode, DataFiles);
 				break;
 			}

@@ -110,6 +110,25 @@ public class cPreferences
 
 	private int m_nReloadKeepDays = 30;
 
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fKeepZeroAmmoIndefinitely = true;
+
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fShowArchivedAmmo;
+
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fShowArchivedLoads;
+
+	public bool KeepZeroAmmoIndefinitely { get => m_fKeepZeroAmmoIndefinitely; set => m_fKeepZeroAmmoIndefinitely = value; }
+	public bool ShowArchivedAmmo { get => m_fShowArchivedAmmo; set => m_fShowArchivedAmmo = value; }
+	public bool ShowArchivedLoads { get => m_fShowArchivedLoads; set => m_fShowArchivedLoads = value; }
+
+	[System.Runtime.Serialization.OnDeserializing]
+	private void SetRetentionDefault(System.Runtime.Serialization.StreamingContext context)
+	{
+		m_fKeepZeroAmmoIndefinitely = true;
+	}
+
 	private cFirearm.eFireArmType m_eLastAmmoFirearmType;
 
 	private cAmmo m_LastAmmo;
@@ -3559,9 +3578,19 @@ public class cPreferences
 
 	public cPreferences()
 	{
-		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		string text = GetApplicationDataPath();
 		BackupFolder = Path.Combine(text, "Backup");
 		ShareFilePath = Path.Combine(text, "Share");
+	}
+
+	public static string GetApplicationDataPath()
+	{
+		string directory = Path.GetDirectoryName(Application.ExecutablePath);
+		if (File.Exists(Path.Combine(directory, "InstalledDataMode")))
+		{
+			return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Reloader's Workshop (Modified)", "Data");
+		}
+		return Path.Combine(directory, "Data");
 	}
 
 	public void Deserialize(BinaryFormatter Formatter, Stream Stream)
@@ -3583,7 +3612,7 @@ public class cPreferences
 
 	public void EnforceLocalFolders()
 	{
-		string text = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Data");
+		string text = GetApplicationDataPath();
 		if (string.IsNullOrEmpty(m_strBackupFolder) || m_strBackupFolder.IndexOf("\\Users\\", StringComparison.OrdinalIgnoreCase) >= 0)
 		{
 			m_strBackupFolder = Path.Combine(text, "Backup");
@@ -3771,6 +3800,9 @@ public class cPreferences
 		XMLDocument.CreateElement("AmmoSortColumn", m_nAmmoSortColumn, xmlElement);
 		XMLDocument.CreateElement("AmmoSortOrder", m_AmmoSortOrder, xmlElement);
 		XMLDocument.CreateElement("ReloadKeepDays", m_nReloadKeepDays, xmlElement);
+		XMLDocument.CreateElement("KeepZeroAmmoIndefinitely", m_fKeepZeroAmmoIndefinitely, xmlElement);
+		XMLDocument.CreateElement("ShowArchivedAmmo", m_fShowArchivedAmmo, xmlElement);
+		XMLDocument.CreateElement("ShowArchivedLoads", m_fShowArchivedLoads, xmlElement);
 		XMLDocument.CreateElement("BackupOK", m_fBackupOK, xmlElement);
 		XMLDocument.CreateElement("AutoBackup", m_fAutoBackup, xmlElement);
 		XMLDocument.CreateElement("BackupFolder", m_strBackupFolder, xmlElement);
@@ -3965,6 +3997,18 @@ public class cPreferences
 				{
 					XMLDocument.Import(xmlNode, out m_nReloadKeepDays);
 				}
+				break;
+			case "KeepZeroAmmoIndefinitely":
+				if (!fCountOnly)
+					XMLDocument.Import(xmlNode, out m_fKeepZeroAmmoIndefinitely);
+				break;
+			case "ShowArchivedAmmo":
+				if (!fCountOnly)
+					XMLDocument.Import(xmlNode, out m_fShowArchivedAmmo);
+				break;
+			case "ShowArchivedLoads":
+				if (!fCountOnly)
+					XMLDocument.Import(xmlNode, out m_fShowArchivedLoads);
 				break;
 			case "UseLastPurchase":
 				if (!fCountOnly)

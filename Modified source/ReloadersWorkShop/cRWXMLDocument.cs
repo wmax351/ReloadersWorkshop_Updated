@@ -1,9 +1,36 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
+using ReloadersWorkShop.Preferences;
 
 namespace ReloadersWorkShop;
+
+[Flags]
+public enum cXMLImportSections
+{
+	None = 0,
+	Manufacturers = 1 << 0,
+	Calibers = 1 << 1,
+	Bullets = 1 << 2,
+	Firearms = 1 << 3,
+	Gear = 1 << 4,
+	Ammo = 1 << 5,
+	Powders = 1 << 6,
+	Primers = 1 << 7,
+	Cases = 1 << 8,
+	Loads = 1 << 9,
+	Batches = 1 << 10,
+	Tools = 1 << 11,
+	Preferences = 1 << 12,
+	Transactions = 1 << 13,
+	AmmoTests = 1 << 14,
+	BulletCalibers = 1 << 15,
+	FirearmCalibers = 1 << 16,
+	FirearmBullets = 1 << 17,
+	All = (1 << 18) - 1
+}
 
 public class cRWXMLDocument : cXMLDocument
 {
@@ -38,6 +65,8 @@ public class cRWXMLDocument : cXMLDocument
 	private bool m_fIncludeBatches = true;
 
 	private bool m_fIncludeParts = true;
+
+	private bool m_fIncludeTools = true;
 
 	private int m_nAccessoryCount;
 
@@ -117,6 +146,24 @@ public class cRWXMLDocument : cXMLDocument
 
 	private int m_nPrimerUpdateCount;
 
+	private int m_nToolCount;
+
+	private int m_nToolNewCount;
+
+	private int m_nToolUpdateCount;
+
+	private int m_nLoadCount;
+
+	private int m_nBatchCount;
+
+	private int m_nChargeCount;
+
+	private int m_nBatchTestCount;
+
+	private int m_nTransactionCount;
+
+	private bool m_fImportTransactions = true;
+
 	public int AccessoryCount => m_nAccessoryCount;
 
 	public int AccessoryNewCount => m_nAccessoryNewCount;
@@ -181,6 +228,18 @@ public class cRWXMLDocument : cXMLDocument
 				xmlNode = xmlNode.NextSibling;
 			}
 			return result;
+		}
+	}
+
+	public bool IncludeTools
+	{
+		get
+		{
+			return m_fIncludeTools;
+		}
+		set
+		{
+			m_fIncludeTools = value;
 		}
 	}
 
@@ -366,6 +425,40 @@ public class cRWXMLDocument : cXMLDocument
 
 	public int PrimerUpdateCount => m_nPrimerUpdateCount;
 
+	public int ToolCount => m_nToolCount;
+
+	public int ToolNewCount => m_nToolNewCount;
+
+	public int ToolUpdateCount => m_nToolUpdateCount;
+
+	public int LoadCount => m_nLoadCount;
+
+	public int BatchCount => m_nBatchCount;
+
+	public int ChargeCount => m_nChargeCount;
+
+	public int BatchTestCount => m_nBatchTestCount;
+
+	public int TransactionCount => m_nTransactionCount;
+
+	public bool ImportTransactions => m_fImportTransactions && !CountOnly;
+
+	public bool CountOnly { get; private set; }
+
+	public bool ImportAmmoRecords { get; private set; }
+
+	public bool ImportAmmoTests { get; private set; }
+
+	public bool ImportBulletRecords { get; private set; }
+
+	public bool ImportBulletCalibers { get; private set; }
+
+	public bool ImportFirearmRecords { get; private set; }
+
+	public bool ImportFirearmCalibers { get; private set; }
+
+	public bool ImportFirearmBullets { get; private set; }
+
 	public bool TrackInventory
 	{
 		get
@@ -474,6 +567,10 @@ public class cRWXMLDocument : cXMLDocument
 		{
 			m_DataFiles.BatchList.Export(this, xmlElement);
 		}
+		if (fComplete || m_fIncludeTools)
+		{
+			m_DataFiles.ToolList.Export(this, xmlElement);
+		}
 		if (fComplete)
 		{
 			m_DataFiles.Preferences.Export(this, xmlElement);
@@ -483,11 +580,8 @@ public class cRWXMLDocument : cXMLDocument
 	public static cAmmo GetAmmoByIdentity(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
 	{
 		cAmmo cAmmo2 = new cAmmo(fIdentity: true);
-		if (cAmmo2.Import(XMLDocument, XMLThisNode, DataFiles))
-		{
-			return GetAmmoByIdentity(cAmmo2, DataFiles);
-		}
-		return cAmmo2;
+		cAmmo2.Import(XMLDocument, XMLThisNode, DataFiles);
+		return GetAmmoByIdentity(cAmmo2, DataFiles);
 	}
 
 	public static cAmmo GetAmmoByIdentity(cAmmo AmmoIdentity, cDataFiles DataFiles)
@@ -509,11 +603,8 @@ public class cRWXMLDocument : cXMLDocument
 	public static cBullet GetBulletByIdentity(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
 	{
 		cBullet cBullet2 = new cBullet(fIdentity: true);
-		if (cBullet2.Import(XMLDocument, XMLThisNode, DataFiles))
-		{
-			return GetBulletByIdentity(cBullet2, DataFiles);
-		}
-		return cBullet2;
+		cBullet2.Import(XMLDocument, XMLThisNode, DataFiles);
+		return GetBulletByIdentity(cBullet2, DataFiles);
 	}
 
 	public static cBullet GetBulletByIdentity(cBullet BulletIdentity, cDataFiles DataFiles)
@@ -551,11 +642,8 @@ public class cRWXMLDocument : cXMLDocument
 	public static cCaliber GetCaliberByIdentity(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
 	{
 		cCaliber cCaliber2 = new cCaliber(fidentity: true);
-		if (cCaliber2.Import(XMLDocument, XMLThisNode))
-		{
-			return GetCaliberByIdentity(cCaliber2, DataFiles);
-		}
-		return cCaliber2;
+		cCaliber2.Import(XMLDocument, XMLThisNode);
+		return GetCaliberByIdentity(cCaliber2, DataFiles);
 	}
 
 	public static cCase GetCaseByIdentity(cCase CaseIdentity, cDataFiles DataFiles)
@@ -577,11 +665,8 @@ public class cRWXMLDocument : cXMLDocument
 	public static cCase GetCaseByIdentity(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
 	{
 		cCase cCase2 = new cCase(fIdentity: true);
-		if (cCase2.Import(XMLDocument, XMLThisNode, DataFiles))
-		{
-			return GetCaseByIdentity(cCase2, DataFiles);
-		}
-		return cCase2;
+		cCase2.Import(XMLDocument, XMLThisNode, DataFiles);
+		return GetCaseByIdentity(cCase2, DataFiles);
 	}
 
 	public static cFirearm GetFirearmByIdentity(cRWXMLDocument XMLDocument, XmlNode XMLThisNode, cDataFiles DataFiles)
@@ -748,47 +833,32 @@ public class cRWXMLDocument : cXMLDocument
 		case cSupply.eSupplyTypes.Ammo:
 		{
 			cAmmo cAmmo2 = new cAmmo(fIdentity: true);
-			if (cAmmo2.Import(XMLDocument, XMLThisNode, DataFiles))
-			{
-				return GetAmmoByIdentity(cAmmo2, DataFiles);
-			}
-			return cAmmo2;
+			cAmmo2.Import(XMLDocument, XMLThisNode, DataFiles);
+			return GetAmmoByIdentity(cAmmo2, DataFiles);
 		}
 		case cSupply.eSupplyTypes.Bullets:
 		{
 			cBullet cBullet2 = new cBullet(fIdentity: true);
-			if (cBullet2.Import(XMLDocument, XMLThisNode, DataFiles))
-			{
-				return GetBulletByIdentity(cBullet2, DataFiles);
-			}
-			return cBullet2;
+			cBullet2.Import(XMLDocument, XMLThisNode, DataFiles);
+			return GetBulletByIdentity(cBullet2, DataFiles);
 		}
 		case cSupply.eSupplyTypes.Cases:
 		{
 			cCase cCase2 = new cCase(fIdentity: true);
-			if (cCase2.Import(XMLDocument, XMLThisNode, DataFiles))
-			{
-				return GetCaseByIdentity(cCase2, DataFiles);
-			}
-			return cCase2;
+			cCase2.Import(XMLDocument, XMLThisNode, DataFiles);
+			return GetCaseByIdentity(cCase2, DataFiles);
 		}
 		case cSupply.eSupplyTypes.Powder:
 		{
 			cPowder cPowder2 = new cPowder(fIdentity: true);
-			if (cPowder2.Import(XMLDocument, XMLThisNode, DataFiles))
-			{
-				return GetPowderByIdentity(cPowder2, DataFiles);
-			}
-			return cPowder2;
+			cPowder2.Import(XMLDocument, XMLThisNode, DataFiles);
+			return GetPowderByIdentity(cPowder2, DataFiles);
 		}
 		case cSupply.eSupplyTypes.Primers:
 		{
 			cPrimer cPrimer2 = new cPrimer(fIdentity: true);
-			if (cPrimer2.Import(XMLDocument, XMLThisNode, DataFiles))
-			{
-				return GetPrimerByIdentity(cPrimer2, DataFiles);
-			}
-			return cPrimer2;
+			cPrimer2.Import(XMLDocument, XMLThisNode, DataFiles);
+			return GetPrimerByIdentity(cPrimer2, DataFiles);
 		}
 		default:
 			return null;
@@ -797,131 +867,430 @@ public class cRWXMLDocument : cXMLDocument
 
 	public bool Import(string strFilePath, bool fMerge = true)
 	{
+		return Import(strFilePath, fMerge, cXMLImportSections.All, null);
+	}
+
+	public bool Import(string strFilePath, bool fMerge, cXMLImportSections Sections, Func<bool?> LegacyApplyTaxPrompt, bool fResetPreferences = false)
+	{
 		if (!File.Exists(strFilePath))
 		{
 			return false;
-		}
-		if (!fMerge)
-		{
-			m_DataFiles.Reset();
 		}
 		try
 		{
 			Load(strFilePath);
 		}
-		catch
+		catch (Exception ex)
 		{
-			MessageBox.Show($"Unable to load {strFilePath}!\n\nThis may not be a valid XML file!", "XML Load Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			MessageBox.Show($"Unable to load {strFilePath}!\n\n{ex.Message}", "XML Load Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 			return false;
 		}
-		bool result = true;
 		try
 		{
-			Import();
+			return Import(fMerge, false, Sections, LegacyApplyTaxPrompt, fResetPreferences);
 		}
-		catch
+		catch (OperationCanceledException)
 		{
-			result = false;
+			return false;
 		}
-		return result;
+		catch (Exception ex)
+		{
+			MessageBox.Show($"Unable to import {strFilePath}!\n\n{ex.Message}", "XML Import Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			return false;
+		}
 	}
 
 	public bool Import(bool fMerge = true, bool fCountOnly = false)
 	{
+		return Import(fMerge, fCountOnly, cXMLImportSections.All, null);
+	}
+
+	public bool Import(bool fMerge, bool fCountOnly, cXMLImportSections Sections, Func<bool?> LegacyApplyTaxPrompt, bool fResetPreferences = false)
+	{
+		if (!Validate())
+		{
+			throw new InvalidDataException("The selected document is not a valid Reloader's WorkShop XML file.");
+		}
+		PreflightTransactions(fCountOnly, Sections.HasFlag(cXMLImportSections.Transactions), LegacyApplyTaxPrompt);
 		ResetCounts();
+		CountOnly = fCountOnly;
+		m_fContainsPreferences = false;
+		m_nToolCount = 0;
+		m_nToolNewCount = 0;
+		m_nToolUpdateCount = 0;
+		m_nLoadCount = CountElements("Load");
+		m_nBatchCount = CountElements("Batch");
+		m_nChargeCount = CountElements("Charge");
+		m_nBatchTestCount = CountElements("BatchTest");
+		m_nTransactionCount = CountElements("Transaction");
+		m_nAmmoTestCount = CountElements("AmmoTest");
+		if (!fCountOnly && !fMerge)
+		{
+			m_DataFiles.Clear();
+			cPreferences.Reset();
+		}
+		else if (!fCountOnly && fResetPreferences && Sections.HasFlag(cXMLImportSections.Preferences))
+		{
+			cPreferences.Reset();
+		}
+		m_fImportTransactions = Sections.HasFlag(cXMLImportSections.Transactions);
+		ImportAmmoRecords = Sections.HasFlag(cXMLImportSections.Ammo);
+		ImportAmmoTests = Sections.HasFlag(cXMLImportSections.AmmoTests);
+		ImportBulletRecords = Sections.HasFlag(cXMLImportSections.Bullets);
+		ImportBulletCalibers = Sections.HasFlag(cXMLImportSections.BulletCalibers);
+		ImportFirearmRecords = Sections.HasFlag(cXMLImportSections.Firearms);
+		ImportFirearmCalibers = Sections.HasFlag(cXMLImportSections.FirearmCalibers);
+		ImportFirearmBullets = Sections.HasFlag(cXMLImportSections.FirearmBullets);
 		for (XmlNode xmlNode = DocumentElement.FirstChild; xmlNode != null; xmlNode = xmlNode.NextSibling)
 		{
 			switch (xmlNode.Name)
 			{
 			case "Ammunition":
 			case "AmmoList":
-				m_DataFiles.AmmoList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nAmmoCount += m_DataFiles.AmmoList.ImportCount;
-				m_nAmmoNewCount += m_DataFiles.AmmoList.NewCount;
-				m_nAmmoUpdateCount += m_DataFiles.AmmoList.UpdateCount;
+				if (ImportAmmoRecords)
+				{
+					m_DataFiles.AmmoList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nAmmoCount += m_DataFiles.AmmoList.ImportCount;
+					m_nAmmoNewCount += m_DataFiles.AmmoList.NewCount;
+					m_nAmmoUpdateCount += m_DataFiles.AmmoList.UpdateCount;
+				}
 				break;
 			case "Preferences":
-				if (!fMerge)
+				if (!fCountOnly && Sections.HasFlag(cXMLImportSections.Preferences))
 				{
-					m_DataFiles.Preferences.Import(this, xmlNode, fCountOnly);
+					m_DataFiles.Preferences.Import(this, xmlNode, fCountOnly: false);
 				}
 				m_fContainsPreferences = true;
 				break;
 			case "Manufacturers":
 			case "ManufacturerList":
-				m_DataFiles.ManufacturerList.Import(this, xmlNode);
-				m_nManufacturerCount += m_DataFiles.ManufacturerList.ImportCount;
-				m_nManufacturerNewCount += m_DataFiles.ManufacturerList.NewCount;
-				m_nManufacturerUpdateCount += m_DataFiles.ManufacturerList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Manufacturers))
+				{
+					m_DataFiles.ManufacturerList.Import(this, xmlNode, fCountOnly);
+					m_nManufacturerCount += m_DataFiles.ManufacturerList.ImportCount;
+					m_nManufacturerNewCount += m_DataFiles.ManufacturerList.NewCount;
+					m_nManufacturerUpdateCount += m_DataFiles.ManufacturerList.UpdateCount;
+				}
 				break;
 			case "Calibers":
 			case "CaliberList":
-				m_DataFiles.CaliberList.Import(this, xmlNode, fCountOnly);
-				m_nCaliberCount += m_DataFiles.CaliberList.ImportCount;
-				m_nCaliberNewCount += m_DataFiles.CaliberList.NewCount;
-				m_nCaliberUpdateCount += m_DataFiles.CaliberList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Calibers))
+				{
+					m_DataFiles.CaliberList.Import(this, xmlNode, fCountOnly);
+					m_nCaliberCount += m_DataFiles.CaliberList.ImportCount;
+					m_nCaliberNewCount += m_DataFiles.CaliberList.NewCount;
+					m_nCaliberUpdateCount += m_DataFiles.CaliberList.UpdateCount;
+				}
 				break;
 			case "Bullets":
 			case "BulletList":
-				m_DataFiles.BulletList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nBulletCount += m_DataFiles.BulletList.ImportCount;
-				m_nBulletNewCount += m_DataFiles.BulletList.NewCount;
-				m_nBulletUpdateCount += m_DataFiles.BulletList.UpdateCount;
-				m_nBulletCaliberCount += m_DataFiles.BulletList.BulletCaliberImportCount;
-				m_nBulletCaliberNewCount += m_DataFiles.BulletList.BulletCaliberNewCount;
-				m_nBulletCaliberUpdateCount += m_DataFiles.BulletList.BulletCaliberUpdateCount;
+				if (ImportBulletRecords)
+				{
+					m_DataFiles.BulletList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nBulletCount += m_DataFiles.BulletList.ImportCount;
+					m_nBulletNewCount += m_DataFiles.BulletList.NewCount;
+					m_nBulletUpdateCount += m_DataFiles.BulletList.UpdateCount;
+					m_nBulletCaliberCount += m_DataFiles.BulletList.BulletCaliberImportCount;
+					m_nBulletCaliberNewCount += m_DataFiles.BulletList.BulletCaliberNewCount;
+					m_nBulletCaliberUpdateCount += m_DataFiles.BulletList.BulletCaliberUpdateCount;
+				}
 				break;
 			case "Firearms":
 			case "FirearmList":
-				m_DataFiles.FirearmList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nFirearmCount += m_DataFiles.FirearmList.ImportCount;
-				m_nFirearmNewCount += m_DataFiles.FirearmList.NewCount;
-				m_nFirearmUpdateCount += m_DataFiles.FirearmList.UpdateCount;
-				m_nFirearmCaliberCount += m_DataFiles.FirearmList.FirearmCaliberImportCount;
-				m_nFirearmCaliberNewCount += m_DataFiles.FirearmList.FirearmCaliberNewCount;
-				m_nFirearmCaliberUpdateCount += m_DataFiles.FirearmList.FirearmCaliberUpdateCount;
-				m_nFirearmBulletCount += m_DataFiles.FirearmList.FirearmBulletImportCount;
-				m_nFirearmBulletNewCount += m_DataFiles.FirearmList.FirearmBulletNewCount;
-				m_nFirearmBulletUpdateCount += m_DataFiles.FirearmList.FirearmBulletUpdateCount;
+				if (ImportFirearmRecords)
+				{
+					m_DataFiles.FirearmList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nFirearmCount += m_DataFiles.FirearmList.ImportCount;
+					m_nFirearmNewCount += m_DataFiles.FirearmList.NewCount;
+					m_nFirearmUpdateCount += m_DataFiles.FirearmList.UpdateCount;
+					m_nFirearmCaliberCount += m_DataFiles.FirearmList.FirearmCaliberImportCount;
+					m_nFirearmCaliberNewCount += m_DataFiles.FirearmList.FirearmCaliberNewCount;
+					m_nFirearmCaliberUpdateCount += m_DataFiles.FirearmList.FirearmCaliberUpdateCount;
+					m_nFirearmBulletCount += m_DataFiles.FirearmList.FirearmBulletImportCount;
+					m_nFirearmBulletNewCount += m_DataFiles.FirearmList.FirearmBulletNewCount;
+					m_nFirearmBulletUpdateCount += m_DataFiles.FirearmList.FirearmBulletUpdateCount;
+				}
 				break;
 			case "Cases":
 			case "CaseList":
-				m_DataFiles.CaseList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nCaseCount += m_DataFiles.CaseList.ImportCount;
-				m_nCaseNewCount += m_DataFiles.CaseList.NewCount;
-				m_nCaseUpdateCount += m_DataFiles.CaseList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Cases))
+				{
+					m_DataFiles.CaseList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nCaseCount += m_DataFiles.CaseList.ImportCount;
+					m_nCaseNewCount += m_DataFiles.CaseList.NewCount;
+					m_nCaseUpdateCount += m_DataFiles.CaseList.UpdateCount;
+				}
 				break;
 			case "Powders":
 			case "PowderList":
-				m_DataFiles.PowderList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nPowderCount += m_DataFiles.PowderList.ImportCount;
-				m_nPowderNewCount += m_DataFiles.PowderList.NewCount;
-				m_nPowderUpdateCount += m_DataFiles.PowderList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Powders))
+				{
+					m_DataFiles.PowderList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nPowderCount += m_DataFiles.PowderList.ImportCount;
+					m_nPowderNewCount += m_DataFiles.PowderList.NewCount;
+					m_nPowderUpdateCount += m_DataFiles.PowderList.UpdateCount;
+				}
 				break;
 			case "Primers":
 			case "PrimerList":
-				m_DataFiles.PrimerList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nPrimerCount += m_DataFiles.PrimerList.ImportCount;
-				m_nPrimerNewCount += m_DataFiles.PrimerList.NewCount;
-				m_nPrimerUpdateCount += m_DataFiles.PrimerList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Primers))
+				{
+					m_DataFiles.PrimerList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nPrimerCount += m_DataFiles.PrimerList.ImportCount;
+					m_nPrimerNewCount += m_DataFiles.PrimerList.NewCount;
+					m_nPrimerUpdateCount += m_DataFiles.PrimerList.UpdateCount;
+				}
 				break;
 			case "Loads":
 			case "LoadList":
-				m_DataFiles.LoadList.Import(this, xmlNode, m_DataFiles);
+				if (!fCountOnly && Sections.HasFlag(cXMLImportSections.Loads))
+				{
+					m_DataFiles.LoadList.Import(this, xmlNode, m_DataFiles);
+				}
 				break;
 			case "Batches":
 			case "BatchList":
-				m_DataFiles.BatchList.Import(this, xmlNode, m_DataFiles);
+				if (!fCountOnly && Sections.HasFlag(cXMLImportSections.Batches))
+				{
+					m_DataFiles.BatchList.Import(this, xmlNode, m_DataFiles);
+				}
 				break;
 			case "GearList":
-				m_DataFiles.GearList.Import(this, xmlNode, m_DataFiles, fCountOnly);
-				m_nAccessoryCount += m_DataFiles.GearList.ImportCount;
-				m_nAccessoryNewCount += m_DataFiles.GearList.NewCount;
-				m_nAccessoryUpdateCount += m_DataFiles.GearList.UpdateCount;
+				if (Sections.HasFlag(cXMLImportSections.Gear))
+				{
+					m_DataFiles.GearList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nAccessoryCount += m_DataFiles.GearList.ImportCount;
+					m_nAccessoryNewCount += m_DataFiles.GearList.NewCount;
+					m_nAccessoryUpdateCount += m_DataFiles.GearList.UpdateCount;
+				}
+				break;
+			case "ToolList":
+				if (Sections.HasFlag(cXMLImportSections.Tools))
+				{
+					m_DataFiles.ToolList.Import(this, xmlNode, m_DataFiles, fCountOnly);
+					m_nToolCount += m_DataFiles.ToolList.ImportCount;
+					m_nToolNewCount += m_DataFiles.ToolList.NewCount;
+					m_nToolUpdateCount += m_DataFiles.ToolList.UpdateCount;
+				}
 				break;
 			}
 		}
+		if (!fCountOnly)
+		{
+			ImportTransactionOnlySections(Sections);
+			ImportNestedOnlySections(Sections);
+		}
 		return true;
+	}
+
+	internal void PreflightTransactions(bool fCountOnly, bool importTransactions, Func<bool?> LegacyApplyTaxPrompt)
+	{
+		if (!importTransactions)
+		{
+			return;
+		}
+		XmlNodeList transactions = GetElementsByTagName("Transaction");
+		List<XmlNode> missingApplyTax = new List<XmlNode>();
+		foreach (XmlNode transaction in transactions)
+		{
+			XmlNode typeNode = transaction.SelectSingleNode("TransactionType");
+			if (typeNode == null || !cTransaction.TryTransactionTypeFromString(typeNode.InnerText, out _))
+			{
+				string typeName = typeNode?.InnerText ?? "(missing)";
+				throw new InvalidDataException($"Unsupported transaction type '{typeName}'. No data was imported.");
+			}
+			XmlNode taxNode = transaction.SelectSingleNode("ApplyTax");
+			if (taxNode == null)
+			{
+				missingApplyTax.Add(transaction);
+			}
+			else if (taxNode.InnerText.Trim() != "Yes" && taxNode.InnerText.Trim() != "No")
+			{
+				throw new InvalidDataException($"Invalid ApplyTax value '{taxNode.InnerText}'. Expected Yes or No.");
+			}
+		}
+		if (fCountOnly || missingApplyTax.Count == 0)
+		{
+			return;
+		}
+		bool? applyTax = LegacyApplyTaxPrompt == null ? ConfirmMissingApplyTax(missingApplyTax.Count) : LegacyApplyTaxPrompt();
+		if (!applyTax.HasValue)
+		{
+			throw new OperationCanceledException("Import cancelled because legacy transactions have no ApplyTax value.");
+		}
+		foreach (XmlNode transaction in missingApplyTax)
+		{
+			XmlElement taxNode = CreateElement("ApplyTax");
+			taxNode.InnerText = applyTax.Value ? "Yes" : "No";
+			transaction.AppendChild(taxNode);
+		}
+	}
+
+	private static bool? ConfirmMissingApplyTax(int count)
+	{
+		DialogResult answer = MessageBox.Show(
+			$"{count:N0} legacy transaction(s) in this file do not contain ApplyTax. Should tax be applied to those transactions?\n\nChoose Yes or No to apply that choice to every missing value, or Cancel to abort without importing.",
+			"Legacy Transaction Tax",
+			MessageBoxButtons.YesNoCancel,
+			MessageBoxIcon.Question,
+			MessageBoxDefaultButton.Button3);
+		return answer switch
+		{
+			DialogResult.Yes => true,
+			DialogResult.No => false,
+			_ => null
+		};
+	}
+
+	private int CountElements(string name)
+	{
+		return GetElementsByTagName(name).Count;
+	}
+
+	private void ImportTransactionOnlySections(cXMLImportSections Sections)
+	{
+		if (!Sections.HasFlag(cXMLImportSections.Transactions))
+		{
+			return;
+		}
+		bool importTransactions = m_fImportTransactions;
+		m_fImportTransactions = false;
+		try
+		{
+			if (!Sections.HasFlag(cXMLImportSections.Ammo))
+			{
+				ImportTransactionsFromCollections(new[] { "AmmoList", "Ammunition" }, "Ammo", node => GetAmmoByIdentity(this, node, m_DataFiles));
+			}
+			if (!Sections.HasFlag(cXMLImportSections.Bullets))
+			{
+				ImportTransactionsFromCollections(new[] { "BulletList", "Bullets" }, "Bullet", node => GetBulletByIdentity(this, node, m_DataFiles));
+			}
+			if (!Sections.HasFlag(cXMLImportSections.Cases))
+			{
+				ImportTransactionsFromCollections(new[] { "CaseList", "Cases" }, "Case", node => GetCaseByIdentity(this, node, m_DataFiles));
+			}
+			if (!Sections.HasFlag(cXMLImportSections.Powders))
+			{
+				ImportTransactionsFromCollections(new[] { "PowderList", "Powders" }, "Powder", node => GetPowderByIdentity(this, node, m_DataFiles));
+			}
+			if (!Sections.HasFlag(cXMLImportSections.Primers))
+			{
+				ImportTransactionsFromCollections(new[] { "PrimerList", "Primers" }, "Primer", node => GetPrimerByIdentity(this, node, m_DataFiles));
+			}
+		}
+		finally
+		{
+			m_fImportTransactions = importTransactions;
+		}
+	}
+
+	private void ImportTransactionsFromCollections(string[] CollectionNames, string ItemName, Func<XmlNode, cSupply> ResolveSupply)
+	{
+		foreach (string collectionName in CollectionNames)
+		{
+			foreach (XmlNode collection in DocumentElement.SelectNodes(collectionName))
+			{
+				foreach (XmlNode item in collection.ChildNodes)
+				{
+					if (item.Name != ItemName)
+					{
+						continue;
+					}
+					cSupply supply = ResolveSupply(item);
+					if (supply == null || supply.Identity)
+					{
+						continue;
+					}
+					XmlNode transactionList = item.SelectSingleNode("TransactionList") ?? item.SelectSingleNode("Transactions");
+					if (transactionList != null)
+					{
+						supply.TransactionList.Import(this, transactionList, m_DataFiles, supply);
+					}
+				}
+			}
+		}
+	}
+
+	private void ImportNestedOnlySections(cXMLImportSections Sections)
+	{
+		if (!ImportBulletRecords && ImportBulletCalibers)
+		{
+			foreach (XmlNode bulletNode in GetNodesFromCollections(new[] { "BulletList", "Bullets" }, "Bullet"))
+			{
+				cBullet bullet = GetBulletByIdentity(this, bulletNode, m_DataFiles);
+				if (bullet != null && !bullet.Identity)
+				{
+					XmlNode caliberList = bulletNode.SelectSingleNode("BulletCaliberList")
+						?? bulletNode.SelectSingleNode("BulletCalibers")
+						?? bulletNode.SelectSingleNode("CaliberList")
+						?? bulletNode.SelectSingleNode("Calibers");
+					if (caliberList != null)
+					{
+						bullet.BulletCaliberList.Import(this, caliberList, m_DataFiles);
+					}
+				}
+			}
+		}
+		if (!ImportFirearmRecords && (ImportFirearmCalibers || ImportFirearmBullets))
+		{
+			foreach (XmlNode firearmNode in GetNodesFromCollections(new[] { "FirearmList", "Firearms" }, "Firearm"))
+			{
+				cFirearm firearm = GetFirearmByIdentity(this, firearmNode, m_DataFiles);
+				if (firearm == null)
+				{
+					continue;
+				}
+				if (ImportFirearmCalibers)
+				{
+					XmlNode caliberList = firearmNode.SelectSingleNode("FirearmCaliberList") ?? firearmNode.SelectSingleNode("FirearmCalibers");
+					if (caliberList != null)
+					{
+						firearm.CaliberList.Import(this, caliberList, m_DataFiles);
+					}
+				}
+				if (ImportFirearmBullets)
+				{
+					XmlNode bulletList = firearmNode.SelectSingleNode("FirearmBulletList") ?? firearmNode.SelectSingleNode("FirearmBullets");
+					if (bulletList != null)
+					{
+						firearm.FirearmBulletList.Import(this, bulletList, m_DataFiles);
+					}
+				}
+			}
+		}
+		if (!ImportAmmoRecords && ImportAmmoTests)
+		{
+			foreach (XmlNode ammoNode in GetNodesFromCollections(new[] { "AmmoList", "Ammunition" }, "Ammo"))
+			{
+				cAmmo ammo = GetAmmoByIdentity(this, ammoNode, m_DataFiles);
+				if (ammo == null || ammo.Identity)
+				{
+					continue;
+				}
+				XmlNode tests = ammoNode.SelectSingleNode("AmmoTestList") ?? ammoNode.SelectSingleNode("AmmoTests");
+				if (tests != null)
+				{
+					ammo.TestList.Import(this, tests, m_DataFiles, ammo);
+				}
+			}
+		}
+	}
+
+	private IEnumerable<XmlNode> GetNodesFromCollections(string[] CollectionNames, string ItemName)
+	{
+		foreach (string collectionName in CollectionNames)
+		{
+			foreach (XmlNode collection in DocumentElement.SelectNodes(collectionName))
+			{
+				foreach (XmlNode item in collection.ChildNodes)
+				{
+					if (item.Name == ItemName)
+					{
+						yield return item;
+					}
+				}
+			}
+		}
 	}
 
 	public void Import(XmlNode XMLThisNode, out cFirearm.eFireArmType eType)
@@ -990,18 +1359,54 @@ public class cRWXMLDocument : cXMLDocument
 
 	public void ResetCounts()
 	{
+		m_nAccessoryCount = 0;
+		m_nAccessoryNewCount = 0;
+		m_nAccessoryUpdateCount = 0;
 		m_nAmmoCount = 0;
 		m_nAmmoNewCount = 0;
 		m_nAmmoUpdateCount = 0;
 		m_nAmmoTestCount = 0;
 		m_nAmmoTestNewCount = 0;
 		m_nAmmoTestUpdateCount = 0;
+		m_nBulletCount = 0;
+		m_nBulletNewCount = 0;
+		m_nBulletUpdateCount = 0;
+		m_nBulletCaliberCount = 0;
+		m_nBulletCaliberNewCount = 0;
+		m_nBulletCaliberUpdateCount = 0;
 		m_nManufacturerCount = 0;
 		m_nManufacturerNewCount = 0;
 		m_nManufacturerUpdateCount = 0;
 		m_nCaliberCount = 0;
 		m_nCaliberNewCount = 0;
 		m_nCaliberUpdateCount = 0;
+		m_nCaseCount = 0;
+		m_nCaseNewCount = 0;
+		m_nCaseUpdateCount = 0;
+		m_nFirearmCount = 0;
+		m_nFirearmNewCount = 0;
+		m_nFirearmUpdateCount = 0;
+		m_nFirearmCaliberCount = 0;
+		m_nFirearmCaliberNewCount = 0;
+		m_nFirearmCaliberUpdateCount = 0;
+		m_nFirearmBulletCount = 0;
+		m_nFirearmBulletNewCount = 0;
+		m_nFirearmBulletUpdateCount = 0;
+		m_nPowderCount = 0;
+		m_nPowderNewCount = 0;
+		m_nPowderUpdateCount = 0;
+		m_nPrimerCount = 0;
+		m_nPrimerNewCount = 0;
+		m_nPrimerUpdateCount = 0;
+		m_nToolCount = 0;
+		m_nToolNewCount = 0;
+		m_nToolUpdateCount = 0;
+		m_nLoadCount = 0;
+		m_nBatchCount = 0;
+		m_nChargeCount = 0;
+		m_nBatchTestCount = 0;
+		m_nTransactionCount = 0;
+		m_fContainsPreferences = false;
 	}
 
 	public bool Validate()
@@ -1011,7 +1416,7 @@ public class cRWXMLDocument : cXMLDocument
 			if (xmlNode.Name == "Body")
 			{
 				xmlNode = xmlNode.FirstChild;
-				if (xmlNode != null && xmlNode.InnerText.Contains(Application.ProductName))
+				if (xmlNode != null && xmlNode.InnerText.Contains("Reloader's WorkShop"))
 				{
 					return true;
 				}
