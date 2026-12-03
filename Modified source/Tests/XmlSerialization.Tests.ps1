@@ -151,6 +151,53 @@ if (-not $batchCopy.Import($doc, $parent.SelectSingleNode('Batch'), $data) -or $
     throw 'Incorrect batch CBTO round trip'
 }
 
+$testA = New-Object ReloadersWorkShop.cBatchTest
+$testA.NumRounds = 1
+$testB = New-Object ReloadersWorkShop.cBatchTest
+$testB.NumRounds = 2
+$testC = New-Object ReloadersWorkShop.cBatchTest
+$testC.NumRounds = 3
+$batch.BatchTestList.Add($testA)
+$batch.BatchTestList.Add($testB)
+$batch.BatchTestList.Add($testC)
+$batch.SetPrimaryTest(2)
+if ($batch.BatchTest.NumRounds -ne 3 -or $batch.BatchTestList.Count -ne 3 -or $batch.BatchTestList[1].NumRounds -ne 1) {
+    throw 'Incorrect primary batch test selection'
+}
+$batch.BatchTest = $testA
+if ($batch.BatchTestList.Count -ne 3 -or $batch.BatchTest.NumRounds -ne 1) {
+    throw 'Setting the primary batch test must preserve other tests'
+}
+$batch.BatchTest = $null
+if ($batch.BatchTestList.Count -ne 2 -or $batch.BatchTest.NumRounds -ne 1) {
+    throw 'Removing the primary batch test must promote the next test'
+}
+$batch.BatchTestList.Clear()
+
+$mergeA = New-Object ReloadersWorkShop.cBatchTest
+$mergeA.Temperature = 50
+$mergeA.NumRounds = 2
+$mergeA.Notes = 'First'
+foreach ($v in 2800, 2810) { $s = New-Object ReloadersWorkShop.cTestShot; $s.MuzzleVelocity = $v; $mergeA.TestShotList.Add($s) }
+$mergeB = New-Object ReloadersWorkShop.cBatchTest
+$mergeB.Temperature = 80
+$mergeB.NumRounds = 1
+$mergeB.Notes = 'Second'
+$s = New-Object ReloadersWorkShop.cTestShot; $s.MuzzleVelocity = 2900; $mergeB.TestShotList.Add($s)
+$sources = [System.Collections.Generic.List[ReloadersWorkShop.cBatchTest]]::new()
+$sources.Add($mergeA); $sources.Add($mergeB)
+$conflicts = [ReloadersWorkShop.cBatchTestMerger]::FindConflicts($sources)
+if ($conflicts.Count -ne 1 -or $conflicts[0].Name -ne 'Temperature') { throw 'Merge conflict detection failed' }
+$choices = [System.Collections.Generic.Dictionary[string,int]]::new()
+$choices['Temperature'] = 1
+$picked = [System.Collections.Generic.List[ReloadersWorkShop.cTestShot]]::new()
+$picked.Add($mergeA.TestShotList[1]); $picked.Add($mergeB.TestShotList[0])
+$merged = [ReloadersWorkShop.cBatchTestMerger]::Merge($sources, $picked, $conflicts, $choices)
+if ($merged.Temperature -ne 80 -or $merged.TestShotList.Count -ne 2 -or $merged.MuzzleVelocity -ne 2855 -or $merged.NumRounds -ne 3 -or $merged.Notes -notmatch 'First' -or $merged.Notes -notmatch 'Second') {
+    throw 'Merged batch test is incorrect'
+}
+if ($mergeA.TestShotList.Count -ne 2 -or $mergeA.Temperature -ne 50 -or $mergeA.Notes -ne 'First') { throw 'Merge modified an original test' }
+
 foreach ($kind in @('Gear', 'Tool')) {
     if ($kind -eq 'Gear') {
         $obj = New-Object ReloadersWorkShop.cGear ([ReloadersWorkShop.cGear+eGearTypes]::Misc)

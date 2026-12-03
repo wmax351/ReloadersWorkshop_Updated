@@ -20,7 +20,11 @@
   <ItemGroup />
   <ItemGroup>
     <Compile Remove="Launcher\**\*.cs" />
+    <Compile Remove="Android Companion\**\*.cs" />
+    <Content Remove="Android Companion\**\*" />
     <EmbeddedResource Remove="Launcher\**\*.resx" />
+    <EmbeddedResource Remove="Android Companion\**\*.resx" />
+    <None Remove="Android Companion\**\*" />
     <Compile Remove="ReloadersWorkShop\cYouTubeForm.cs" />
     <EmbeddedResource Remove="ReloadersWorkShop.cYouTubeForm.resx" />
   </ItemGroup>
@@ -30,6 +34,8 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Xml" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
     <Reference Include="CommonLib">
       <HintPath>..\Original App\CommonLib.dll</HintPath>
     </Reference>

@@ -219,10 +219,69 @@ public class cBatch : IComparable
 			{
 				m_BatchTestList = new cBatchTestList();
 			}
-			m_BatchTestList.Clear();
-			if (value != null)
+			// Replaces or removes only the primary (first) test; other tests are preserved.
+			if (value == null)
+			{
+				if (m_BatchTestList.Count > 0)
+				{
+					m_BatchTestList.RemoveAt(0);
+				}
+			}
+			else if (m_BatchTestList.Count > 0)
+			{
+				m_BatchTestList[0] = value;
+			}
+			else
 			{
 				m_BatchTestList.Add(value);
+			}
+		}
+	}
+
+	public void SetPrimaryTest(int Index)
+	{
+		if (m_BatchTestList != null && Index > 0 && Index < m_BatchTestList.Count)
+		{
+			cBatchTest item = m_BatchTestList[Index];
+			m_BatchTestList.RemoveAt(Index);
+			m_BatchTestList.Insert(0, item);
+		}
+	}
+
+	// Rebuilds the single charge test linked to this batch from the current primary test.
+	public void SyncPrimaryChargeTest()
+	{
+		if (m_Load == null)
+		{
+			return;
+		}
+		foreach (cCharge charge in m_Load.ChargeList)
+		{
+			charge.TestList.RemoveAll((cChargeTest test) => test.BatchTest && test.BatchID == m_nBatchID);
+		}
+		cBatchTest batchTest = BatchTest;
+		if (batchTest == null || batchTest.Firearm == null)
+		{
+			return;
+		}
+		foreach (cCharge charge2 in m_Load.ChargeList)
+		{
+			if (charge2.PowderWeight == m_dPowderWeight)
+			{
+				cChargeTest cChargeTest2 = new cChargeTest();
+				charge2.TestList.Add(cChargeTest2);
+				cChargeTest2.TestDate = batchTest.TestDate;
+				cChargeTest2.Firearm = batchTest.Firearm;
+				cChargeTest2.Source = $"Batch #{m_nBatchID:G} Testing";
+				cChargeTest2.BarrelLength = batchTest.Firearm.BarrelLength;
+				cChargeTest2.Twist = batchTest.Firearm.Twist;
+				cChargeTest2.BestGroup = batchTest.BestGroup;
+				cChargeTest2.BestGroupRange = batchTest.BestGroupRange;
+				cChargeTest2.MuzzleVelocity = batchTest.MuzzleVelocity;
+				cChargeTest2.Pressure = batchTest.Pressure;
+				cChargeTest2.Notes = batchTest.Notes;
+				cChargeTest2.BatchTest = true;
+				cChargeTest2.BatchID = m_nBatchID;
 			}
 		}
 	}

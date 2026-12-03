@@ -954,69 +954,21 @@ public partial class cBatchForm : Form
 
 	private void OnTestDataClicked(object sender, EventArgs e)
 	{
-		cBatchTestForm cBatchTestForm2 = new cBatchTestForm(m_Batch, m_DataFiles, m_fUserViewOnly);
-		DialogResult dialogResult = cBatchTestForm2.ShowDialog();
-		if (dialogResult == DialogResult.Ignore)
+		cBatchTestListForm cBatchTestListForm2 = new cBatchTestListForm(m_Batch, m_DataFiles, m_fUserViewOnly, m_Batch.SyncPrimaryChargeTest);
+		cBatchTestListForm2.ShowDialog();
+		if (!cBatchTestListForm2.Changed)
 		{
-			m_Batch.BatchTest = null;
-			foreach (cCharge charge in m_Batch.Load.ChargeList)
-			{
-				bool flag;
-				do
-				{
-					flag = false;
-					foreach (cChargeTest test in charge.TestList)
-					{
-						if (test.BatchTest && test.BatchID == m_Batch.BatchID)
-						{
-							charge.TestList.Remove(test);
-							flag = true;
-							break;
-						}
-					}
-				}
-				while (flag);
-			}
+			return;
+		}
+		if (m_Batch.BatchTest == null)
+		{
 			if (!m_fUserViewOnly && m_fViewOnly)
 			{
 				m_fForceUpdate = true;
 			}
 			m_fViewOnly = m_fUserViewOnly;
-			Initialize();
 		}
-		if (dialogResult != DialogResult.OK)
-		{
-			return;
-		}
-		m_Batch.BatchTest = new cBatchTest(cBatchTestForm2.BatchTest);
-		cChargeTest cChargeTest2 = null;
-		cCharge cCharge2 = null;
-		foreach (cCharge charge2 in m_Batch.Load.ChargeList)
-		{
-			if (charge2.PowderWeight != m_Batch.PowderWeight)
-			{
-				continue;
-			}
-			cCharge2 = charge2;
-			foreach (cChargeTest test2 in charge2.TestList)
-			{
-				if (test2.BatchID == m_Batch.BatchID)
-				{
-					cChargeTest2 = test2;
-					break;
-				}
-			}
-		}
-		if (cCharge2 != null)
-		{
-			if (cChargeTest2 == null)
-			{
-				cChargeTest2 = new cChargeTest();
-				cCharge2.TestList.Add(cChargeTest2);
-			}
-			cChargeTest2.Copy(m_Batch.BatchTest);
-		}
-		if (!m_fUserViewOnly && !m_fViewOnly && m_Batch.BatchTest != null)
+		else if (!m_fUserViewOnly && !m_fViewOnly)
 		{
 			m_fForceUpdate = true;
 		}

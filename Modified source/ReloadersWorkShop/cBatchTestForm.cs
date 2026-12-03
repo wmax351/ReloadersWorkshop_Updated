@@ -220,13 +220,22 @@ public class cBatchTestForm : Form
 
 	public cBatchTest BatchTest => m_BatchTest;
 
+	private bool m_fPrimary = true;
+
 	public cBatchTestForm(cBatch Batch, cDataFiles DataFiles, bool fViewOnly = false)
+		: this(Batch, DataFiles, Batch.BatchTest, true, fViewOnly)
+	{
+	}
+
+	// Edits the given test (null adds a new one). Linked charge-test data is only updated for the primary test.
+	public cBatchTestForm(cBatch Batch, cDataFiles DataFiles, cBatchTest Existing, bool fPrimary, bool fViewOnly = false)
 	{
 		InitializeComponent();
 		m_DataFiles = DataFiles;
 		m_fViewOnly = fViewOnly;
+		m_fPrimary = fPrimary;
 		string text = "";
-		if (Batch.BatchTest == null)
+		if (Existing == null)
 		{
 			m_BatchTest = new cBatchTest();
 			m_BatchTest.Batch = Batch;
@@ -242,7 +251,7 @@ public class cBatchTestForm : Form
 		}
 		else
 		{
-			m_BatchTest = new cBatchTest(Batch.BatchTest);
+			m_BatchTest = new cBatchTest(Existing);
 			if (!m_fViewOnly)
 			{
 				text = "Edit";
@@ -480,7 +489,7 @@ public class cBatchTestForm : Form
 		string source = $"Batch #{m_BatchTest.Batch.BatchID:G} Testing";
 		foreach (cCharge charge in m_BatchTest.Batch.Load.ChargeList)
 		{
-			if (charge.PowderWeight != m_BatchTest.Batch.PowderWeight)
+			if (!m_fPrimary || charge.PowderWeight != m_BatchTest.Batch.PowderWeight)
 			{
 				continue;
 			}

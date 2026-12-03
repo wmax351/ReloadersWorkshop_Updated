@@ -1399,6 +1399,7 @@ public class cDataFiles
 		RecalculateInventory();
 		if (fRestore)
 		{
+			cSyncState.NoteRestored(Path.Combine(GetDataPath(), "ReloadersWorkShop.rwd"));
 			MessageBox.Show("Backup restored successfully!", "Backup Restoration Success", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 		}
 		return true;
@@ -1979,15 +1980,17 @@ public class cDataFiles
 		{
 			return false;
 		}
+		bool fDefaultDataFile = strFilePath == null;
 		Stream stream = null;
 		bool result = true;
 		try
 		{
-			if (strFilePath == null)
+			if (fDefaultDataFile)
 			{
 				strFilePath = Path.Combine(GetDataPath(), "ReloadersWorkShop.rwd");
 			}
-			stream = File.Open(strFilePath, FileMode.Create);
+			string strTempPath = strFilePath + ".tmp";
+			stream = new FileStream(strTempPath, FileMode.Create, FileAccess.Write, FileShare.None);
 			BinaryFormatter binaryFormatter = new BinaryFormatter();
 			binaryFormatter.Serialize(stream, m_ManufacturerList);
 			binaryFormatter.Serialize(stream, m_CaliberList);
@@ -2002,8 +2005,23 @@ public class cDataFiles
 			cPreferences.StaticPreferences.Serialize(binaryFormatter, stream);
 			binaryFormatter.Serialize(stream, m_GearList);
 			binaryFormatter.Serialize(stream, m_ToolList);
+			stream.Flush();
+			((FileStream)stream).Flush(flushToDisk: true);
 			stream.Close();
 			stream = null;
+			// The live file is only replaced after the complete temp file is written; the previous file is kept as .prev.
+			if (File.Exists(strFilePath))
+			{
+				File.Replace(strTempPath, strFilePath, strFilePath + ".prev", ignoreMetadataErrors: true);
+			}
+			else
+			{
+				File.Move(strTempPath, strFilePath);
+			}
+			if (fDefaultDataFile)
+			{
+				cSyncState.NoteSaved(strFilePath);
+			}
 		}
 		catch (Exception ex)
 		{

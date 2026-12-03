@@ -178,6 +178,14 @@ public partial class cMainForm : Form
 
 	private cDataFiles m_DataFiles;
 
+	private cSyncState m_SyncState;
+
+	private cSyncServer m_SyncServer;
+
+	private cCompanionSyncForm m_CompanionSyncForm;
+
+	private ToolStripMenuItem m_CompanionSyncMenuItem;
+
 	private bool m_fInitialized;
 
 	private bool m_fPopulating;
@@ -7671,6 +7679,20 @@ public partial class cMainForm : Form
 		m_fDev = fDev;
 		Text = $"{Application.ProductName} - v{Application.ProductVersion}";
 		m_DataFiles = new cDataFiles(this);
+		string syncDataFilePath = Path.Combine(m_DataFiles.GetDataPath(), "ReloadersWorkShop.rwd");
+		m_SyncState = cSyncState.Load(syncDataFilePath);
+		m_SyncServer = new cSyncServer(
+			new cSyncEngine(m_DataFiles, m_SyncState, syncDataFilePath, () => m_DataFiles.Save(), () => !Enabled, RefreshSyncDataViews),
+			m_SyncState,
+			Handler => (string)Invoke(Handler),
+			() => !Enabled)
+		{
+			DataFilePath = syncDataFilePath
+		};
+		m_CompanionSyncMenuItem = new ToolStripMenuItem("&Companion Sync...");
+		ToolsMenuItem.DropDownItems.Add(new ToolStripSeparator());
+		ToolsMenuItem.DropDownItems.Add(m_CompanionSyncMenuItem);
+		m_CompanionSyncMenuItem.Click += OnCompanionSyncClicked;
 		m_DataFiles.Preferences.Dev = fDev;
 		MainTabControl.SelectedIndexChanged += OnMainTabChanged;
 		MainTabControl.GotFocus += OnMainTabGotFocus;
@@ -8301,6 +8323,7 @@ public partial class cMainForm : Form
 
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
+		m_SyncServer?.Stop();
 		if (WindowState == FormWindowState.Normal)
 		{
 			m_DataFiles.Preferences.MainFormLocation = Location;
@@ -8320,6 +8343,45 @@ public partial class cMainForm : Form
 			}
 		}
 		base.OnFormClosing(e);
+	}
+
+	private void OnCompanionSyncClicked(object Sender, EventArgs Args)
+	{
+		if (m_CompanionSyncForm == null || m_CompanionSyncForm.IsDisposed)
+		{
+			string dataFilePath = Path.Combine(m_DataFiles.GetDataPath(), "ReloadersWorkShop.rwd");
+			m_CompanionSyncForm = new cCompanionSyncForm(m_SyncState, m_SyncServer, dataFilePath);
+			m_CompanionSyncForm.FormClosed += delegate
+			{
+				m_CompanionSyncForm = null;
+			};
+			m_CompanionSyncForm.Show(this);
+		}
+		else
+		{
+			m_CompanionSyncForm.Activate();
+		}
+	}
+
+	private void RefreshSyncDataViews()
+	{
+		if (m_fBatchTabInitialized)
+		{
+			PopulateBatchListView();
+		}
+		if (m_fAmmoTabInitialized)
+		{
+			m_AmmoListView.Populate();
+			UpdateAmmoTabButtons();
+		}
+		if (m_fSuppliesTabInitialized)
+		{
+			PopulateSuppliesListView();
+		}
+		if (m_fBallisticsTabInitialized)
+		{
+			PopulateBallisticsBatchCombo();
+		}
 	}
 
 	protected void OnHelpHomeClicked(object sender, EventArgs args)
