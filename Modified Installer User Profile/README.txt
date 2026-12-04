@@ -5,6 +5,9 @@ in %ProgramFiles%\Reloader's Workshop (Modified) and creates a Start Menu
 shortcut for the current Windows user. Administrator approval is required for
 the program files. .NET Framework 4.7.2 or newer is required.
 
+Email reporting requires the RW_SMTP_PASSWORD environment variable in the
+application process environment. This package does not include credentials.
+
 Each Windows user has separate writable data in:
 %USERPROFILE%\Reloader's Workshop (Modified)\Data
 

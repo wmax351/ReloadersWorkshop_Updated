@@ -3,3 +3,7 @@
 /tools/
 /Modified App/Data/
 /Original App/
+**/bin/
+**/obj/
+/Modified Installer User Profile/Data.lnk
+/Reloader Workshop Mod.code-workspace

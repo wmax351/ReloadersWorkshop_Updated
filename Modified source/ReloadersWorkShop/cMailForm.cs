@@ -52,6 +52,12 @@ public class cMailForm : Form
 
 	private void OnSendButtonClicked(object sender, EventArgs e)
 	{
+		string smtpPassword = Environment.GetEnvironmentVariable("RW_SMTP_PASSWORD");
+		if (string.IsNullOrWhiteSpace(smtpPassword))
+		{
+			MessageBox.Show(this, "Email reporting is not configured. Set the RW_SMTP_PASSWORD environment variable and restart the application.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+			return;
+		}
 		MailMessage mailMessage = new MailMessage();
 		SmtpClient smtpClient = new SmtpClient();
 		mailMessage.From = new MailAddress("support@reloadersworkshop.net");
@@ -63,7 +69,7 @@ public class cMailForm : Form
 		smtpClient.Host = "smtp.ionos.com";
 		smtpClient.EnableSsl = true;
 		smtpClient.UseDefaultCredentials = false;
-		smtpClient.Credentials = new NetworkCredential("support@reloadersworkshop.net", Environment.GetEnvironmentVariable("RW_SMTP_PASSWORD"));
+		smtpClient.Credentials = new NetworkCredential("support@reloadersworkshop.net", smtpPassword);
 		smtpClient.DeliveryMethod = SmtpDeliveryMethod.Network;
 		smtpClient.Send(mailMessage);
 		Close();
