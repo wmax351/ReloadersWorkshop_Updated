@@ -27,10 +27,15 @@ See `plan.md` for the Android companion/desktop sync plan and status.
   `-t:InstallAndroidDependencies -p:AndroidSdkDirectory=<sdk> -p:AcceptAndroidSDKLicenses=true`.
   Ask the user before accepting the Android SDK licenses.
 - Error XA5207 means the API 36 platform is missing; the fix is the command above.
-- No `adb`/emulator is installed (`platform-tools` is empty), so device install/run is not yet verified.
+- Android emulator and `adb` are installed. The boot-verified AVD is `RWS_API_36`
+  (Pixel 7 profile, API 36, x86-64, standard Android image); start it with
+  `& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd RWS_API_36`.
+  The companion was installed and launched on it; pairing/sync remain unverified.
+  See the Android companion README for install instructions and the host address `10.0.2.2`.
 
 ## Status
 
-The Android project is build scaffolding only: a placeholder page, with no pairing, sync, data screens or offline queue.
+The Android companion implements pairing, sync, data screens and an offline queue;
+see `plan.md` for remaining validation and recovery work.
 Keep the project Android-only; do not re-add iOS, Mac Catalyst or Windows targets.
 Do not build it together with the desktop project; they use different SDK targets.

@@ -1,28 +1,6 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="ReloadersWorkShop.Companion.MainPage"
              Title="Companion">
-
-    <ScrollView>
-        <VerticalStackLayout
-            Padding="24"
-            Spacing="16">
-
-            <Label
-                Text="Reloaders Workshop"
-                Style="{StaticResource Headline}"
-                SemanticProperties.HeadingLevel="Level1" />
-
-            <Label
-                Text="Android companion"
-                Style="{StaticResource SubHeadline}"
-                SemanticProperties.HeadingLevel="Level2" />
-
-            <Label
-                Text="The Android build is configured. Pairing and synchronization are not implemented yet."
-                LineBreakMode="WordWrap" />
-        </VerticalStackLayout>
-    </ScrollView>
-
 </ContentPage>

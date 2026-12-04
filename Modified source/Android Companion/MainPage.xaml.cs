@@ -1,9 +1,678 @@
-﻿namespace ReloadersWorkShop.Companion;
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Microsoft.Maui.Networking;
+
+namespace ReloadersWorkShop.Companion;
 
 public partial class MainPage : ContentPage
 {
+	private readonly CompanionStateStore m_Store = new();
+
+	private readonly DesktopSyncClient m_SyncClient;
+
+	private readonly Label m_StatusLabel = new() { FontSize = 14 };
+
+	private readonly CollectionView m_Collection = new()
+	{
+		ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical) { ItemSpacing = 10 },
+		SelectionMode = SelectionMode.None,
+		EmptyView = new Label { Text = "No records to display. Sync with the desktop or adjust the filters.", Padding = 18 }
+	};
+
+	private readonly Button m_BatchesButton = new() { Text = "Batches", HorizontalOptions = LayoutOptions.Fill };
+
+	private readonly Button m_AmmoButton = new() { Text = "Ammunition", HorizontalOptions = LayoutOptions.Fill };
+
+	private readonly Button m_SyncButton = new() { Text = "Sync now", HorizontalOptions = LayoutOptions.Fill };
+
+	private readonly Button m_PendingButton = new() { Text = "Pending changes", HorizontalOptions = LayoutOptions.Fill };
+
+	private readonly Picker m_CaliberPicker = new() { Title = "Caliber", HorizontalOptions = LayoutOptions.Fill };
+
+	private readonly Switch m_HideSwitch = new();
+
+	private readonly Label m_HideLabel = new() { VerticalOptions = LayoutOptions.Center };
+
+	private readonly ToolbarItem m_SettingsItem = new() { Text = "Sync settings" };
+
+	private CompanionState? m_State;
+
+	private bool m_ShowAmmo;
+
+	private bool m_Syncing;
+
+	private bool m_AutoSyncStarted;
+
+	private bool m_HideArchived = true;
+
+	private bool m_HideZero = true;
+
+	private string? m_BatchCaliber;
+
+	private string? m_AmmoCaliber;
+
+	private bool m_UpdatingFilters;
+
 	public MainPage()
 	{
 		InitializeComponent();
+		m_SyncClient = new DesktopSyncClient(m_Store);
+		BuildLayout();
+	}
+
+	protected override async void OnAppearing()
+	{
+		base.OnAppearing();
+		Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+		Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+		try
+		{
+			m_State ??= await m_Store.LoadAsync();
+			m_StatusLabel.Text = m_State.Status;
+			UpdateRows();
+			if (!m_AutoSyncStarted && !string.IsNullOrWhiteSpace(m_State.Host) && !string.IsNullOrWhiteSpace(m_State.PairingSecret))
+			{
+				m_AutoSyncStarted = true;
+				await SyncAsync(fShowErrors: false);
+			}
+		}
+		catch (Exception ex)
+		{
+			m_StatusLabel.Text = "Local data could not be opened: " + ex.Message;
+			await DisplayAlertAsync("Local data unavailable", "Saved companion data was not changed.\n\n" + ex.Message, "OK");
+		}
+	}
+
+	protected override void OnDisappearing()
+	{
+		Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+		base.OnDisappearing();
+	}
+
+	private void BuildLayout()
+	{
+		Grid root = new()
+		{
+			Padding = new Thickness(14, 8),
+			RowSpacing = 8,
+			RowDefinitions =
+			{
+				new RowDefinition(GridLength.Auto),
+				new RowDefinition(GridLength.Auto),
+				new RowDefinition(GridLength.Auto),
+				new RowDefinition(GridLength.Auto),
+				new RowDefinition(GridLength.Star),
+				new RowDefinition(GridLength.Auto)
+			}
+		};
+
+		Label title = new()
+		{
+			Text = "Reloaders Workshop",
+			FontSize = 23,
+			FontAttributes = FontAttributes.Bold
+		};
+		root.Add(title, 0, 0);
+
+		m_SettingsItem.Clicked += OnSettingsClicked;
+		ToolbarItems.Add(m_SettingsItem);
+
+		m_StatusLabel.LineBreakMode = LineBreakMode.WordWrap;
+		root.Add(m_StatusLabel, 0, 1);
+
+		HorizontalStackLayout navigation = new() { Spacing = 8 };
+		m_BatchesButton.Clicked += (_, _) => ShowBatches();
+		m_AmmoButton.Clicked += (_, _) => ShowAmmo();
+		navigation.Children.Add(m_BatchesButton);
+		navigation.Children.Add(m_AmmoButton);
+		root.Add(navigation, 0, 2);
+
+		m_CaliberPicker.SelectedIndexChanged += (_, _) =>
+		{
+			if (m_UpdatingFilters) return;
+			string? caliber = m_CaliberPicker.SelectedIndex > 0 ? m_CaliberPicker.SelectedItem as string : null;
+			if (m_ShowAmmo) m_AmmoCaliber = caliber;
+			else m_BatchCaliber = caliber;
+			UpdateRows();
+		};
+		m_HideSwitch.Toggled += (_, args) =>
+		{
+			if (m_UpdatingFilters) return;
+			if (m_ShowAmmo) m_HideZero = args.Value;
+			else m_HideArchived = args.Value;
+			UpdateRows();
+		};
+		VerticalStackLayout filters = new() { Spacing = 0 };
+		filters.Children.Add(m_CaliberPicker);
+		filters.Children.Add(new HorizontalStackLayout { Spacing = 8, Children = { m_HideSwitch, m_HideLabel } });
+		root.Add(filters, 0, 3);
+
+		m_Collection.ItemTemplate = new DataTemplate(CreateItemView);
+		RefreshView refresh = new() { Content = m_Collection };
+		refresh.Command = new Command(async () =>
+		{
+			try { await SyncAsync(fShowErrors: false); }
+			finally { refresh.IsRefreshing = false; }
+		});
+		root.Add(refresh, 0, 4);
+
+		HorizontalStackLayout footer = new() { Spacing = 8 };
+		m_PendingButton.Clicked += OnPendingClicked;
+		m_SyncButton.Clicked += async (_, _) => await SyncAsync(fShowErrors: true);
+		footer.Children.Add(m_PendingButton);
+		footer.Children.Add(m_SyncButton);
+		root.Add(footer, 0, 5);
+		Content = root;
+	}
+
+	private View CreateItemView()
+	{
+		return m_ShowAmmo ? CreateAmmoCard() : CreateBatchCard();
+	}
+
+	private View CreateBatchCard()
+	{
+		VerticalStackLayout content = new() { Spacing = 5 };
+		Label id = new() { FontAttributes = FontAttributes.Bold, FontSize = 17 };
+		id.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Id), stringFormat: "Batch #{0}"));
+		Label load = new() { FontSize = 15, LineBreakMode = LineBreakMode.WordWrap };
+		load.SetBinding(Label.TextProperty, nameof(BatchSnapshot.Load));
+		Label bullet = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		bullet.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Bullet), stringFormat: "Bullet: {0}"));
+		Label cartridgeCase = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		cartridgeCase.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Case), stringFormat: "Case: {0}"));
+		Label powder = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		powder.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Powder), stringFormat: "Powder: {0}"));
+		Label primer = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		primer.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Primer), stringFormat: "Primer: {0}"));
+		Label charge = new() { FontSize = 13 };
+		charge.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.PowderWeight), stringFormat: "Charge: {0} gr"));
+		Label coal = new() { FontSize = 13 };
+		coal.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Coal), stringFormat: "COAL: {0} in"));
+		Grid measurements = new()
+		{
+			ColumnSpacing = 8,
+			ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) }
+		};
+		measurements.Add(charge, 0, 0);
+		measurements.Add(coal, 1, 0);
+		Label rounds = new() { FontSize = 13 };
+		rounds.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.NumRounds), stringFormat: "Rounds: {0}"));
+		Label notes = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap, MaxLines = 4 };
+		notes.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Notes), stringFormat: "Notes: {0}"));
+		content.Children.Add(id);
+		content.Children.Add(load);
+		content.Children.Add(bullet);
+		content.Children.Add(cartridgeCase);
+		content.Children.Add(powder);
+		content.Children.Add(primer);
+		content.Children.Add(measurements);
+		content.Children.Add(rounds);
+		content.Children.Add(notes);
+		VerticalStackLayout tests = new() { Spacing = 3 };
+		tests.SetBinding(BindableLayout.ItemsSourceProperty, nameof(BatchSnapshot.Tests));
+		BindableLayout.SetItemTemplate(tests, new DataTemplate(() =>
+		{
+			VerticalStackLayout testInfo = new() { Spacing = 1, Padding = new Thickness(8, 3) };
+			Label primary = new() { FontSize = 12, FontAttributes = FontAttributes.Bold };
+			primary.SetBinding(Label.TextProperty, new Binding(nameof(BatchTestSnapshot.Primary), converter: new PrimaryTestConverter()));
+			Label date = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+			date.SetBinding(Label.TextProperty, new Binding(nameof(BatchTestSnapshot.TestDate), stringFormat: "Date: {0}"));
+			Label result = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+			result.SetBinding(Label.TextProperty, new Binding(nameof(BatchTestSnapshot.MuzzleVelocity), stringFormat: "Velocity: {0} fps"));
+			Label group = new() { FontSize = 12 };
+			group.SetBinding(Label.TextProperty, new Binding(nameof(BatchTestSnapshot.BestGroup), stringFormat: "Best group: {0} in"));
+			testInfo.Children.Add(primary);
+			testInfo.Children.Add(date);
+			testInfo.Children.Add(result);
+			testInfo.Children.Add(group);
+			return testInfo;
+		}));
+		content.Children.Add(tests);
+
+		HorizontalStackLayout actions = new() { Spacing = 8 };
+		Button note = new() { Text = "Add note" };
+		note.Clicked += async (sender, _) =>
+		{
+			if ((sender as Button)?.BindingContext is BatchSnapshot batch)
+			{
+				await AddNoteAsync(batch);
+			}
+		};
+		Button addTest = new() { Text = "Add test" };
+		addTest.Clicked += async (sender, _) =>
+		{
+			if ((sender as Button)?.BindingContext is BatchSnapshot batch)
+			{
+				await AddTestAsync(batch);
+			}
+		};
+		actions.Children.Add(note);
+		actions.Children.Add(addTest);
+		content.Children.Add(actions);
+		Border border = new() { Stroke = Colors.Gray, StrokeThickness = 1, Padding = 12, Content = content };
+		border.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
+		note.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
+		addTest.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
+		return border;
+	}
+
+	private View CreateAmmoCard()
+	{
+		VerticalStackLayout content = new() { Spacing = 5 };
+		Label description = new() { FontAttributes = FontAttributes.Bold, FontSize = 16, LineBreakMode = LineBreakMode.WordWrap };
+		description.SetBinding(Label.TextProperty, nameof(AmmoSnapshot.Description));
+		Label details = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		details.SetBinding(Label.TextProperty, new Binding(nameof(AmmoSnapshot.OnHand), stringFormat: "On hand: {0:N0}"));
+		Label identity = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+		identity.SetBinding(Label.TextProperty, new Binding(nameof(AmmoSnapshot.PartNumber), stringFormat: "Part number: {0}"));
+		content.Children.Add(description);
+		content.Children.Add(identity);
+		Button fired = new()
+		{
+			Text = "Record fired",
+			FontSize = 12,
+			Padding = new Thickness(10, 6),
+			HorizontalOptions = LayoutOptions.End
+		};
+		fired.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
+		fired.SetBinding(IsEnabledProperty, new Binding(nameof(AmmoSnapshot.CanRecord), converter: new ArchivedAmmoConverter()));
+		fired.Clicked += async (sender, _) =>
+		{
+			if ((sender as Button)?.BindingContext is AmmoSnapshot ammo)
+			{
+				await RecordFiredAsync(ammo);
+			}
+		};
+		Grid inventory = new()
+		{
+			ColumnSpacing = 8,
+			ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }
+		};
+		details.VerticalOptions = LayoutOptions.Center;
+		inventory.Add(details, 0, 0);
+		inventory.Add(fired, 1, 0);
+		content.Children.Add(inventory);
+		Border border = new() { Stroke = Colors.Gray, StrokeThickness = 1, Padding = 12, Content = content };
+		border.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
+		return border;
+	}
+
+	private void ShowBatches()
+	{
+		m_ShowAmmo = false;
+		UpdateRows();
+	}
+
+	private void ShowAmmo()
+	{
+		m_ShowAmmo = true;
+		UpdateRows();
+	}
+
+	private void UpdateRows()
+	{
+		if (m_State == null)
+		{
+			return;
+		}
+		m_Collection.ItemTemplate = new DataTemplate(m_ShowAmmo ? CreateAmmoCard : CreateBatchCard);
+		IEnumerable<string> calibers = m_ShowAmmo
+			? m_State.Snapshot?.Ammo.Select(ammo => ammo.Caliber) ?? Enumerable.Empty<string>()
+			: m_State.Snapshot?.Batches.Select(batch => batch.Caliber) ?? Enumerable.Empty<string>();
+		List<string> options = SnapshotFilters.Calibers(calibers);
+		string? selected = m_ShowAmmo ? m_AmmoCaliber : m_BatchCaliber;
+		int selectedIndex = selected == null ? -1 : options.FindIndex(caliber => string.Equals(caliber, selected, StringComparison.OrdinalIgnoreCase));
+		if (selectedIndex < 0)
+		{
+			if (m_ShowAmmo) m_AmmoCaliber = null;
+			else m_BatchCaliber = null;
+			selected = null;
+		}
+		m_UpdatingFilters = true;
+		try
+		{
+			m_CaliberPicker.ItemsSource = new[] { "All calibers" }.Concat(options).ToList();
+			m_CaliberPicker.SelectedIndex = selectedIndex + 1;
+			m_HideLabel.Text = m_ShowAmmo ? "Hide zero-quantity ammo" : "Hide archived batches";
+			m_HideSwitch.IsToggled = m_ShowAmmo ? m_HideZero : m_HideArchived;
+		}
+		finally { m_UpdatingFilters = false; }
+		m_Collection.ItemsSource = m_ShowAmmo
+			? m_State.Snapshot == null ? null : SnapshotFilters.Ammo(m_State.Snapshot.Ammo, m_HideZero, selected)
+			: m_State.Snapshot == null ? null : (System.Collections.IEnumerable)SnapshotFilters.Batches(m_State.Snapshot.Batches, m_HideArchived, selected);
+		SetNavigationButtonState(m_BatchesButton, !m_ShowAmmo);
+		SetNavigationButtonState(m_AmmoButton, m_ShowAmmo);
+		m_PendingButton.Text = m_State.Pending.Count == 0 ? "Pending changes" : $"Pending ({m_State.Pending.Count})";
+		m_SettingsItem.IsEnabled = !m_Syncing;
+		m_SyncButton.IsEnabled = !m_Syncing;
+	}
+
+	private static void SetNavigationButtonState(Button Button, bool Selected)
+	{
+		Button.SetAppThemeColor(BackgroundColorProperty,
+			Selected ? Color.FromArgb("#512BD4") : Color.FromArgb("#E1E1E1"),
+			Selected ? Color.FromArgb("#AC99EA") : Color.FromArgb("#404040"));
+		Button.SetAppThemeColor(Button.TextColorProperty,
+			Selected ? Colors.White : Color.FromArgb("#212121"),
+			Selected ? Color.FromArgb("#242424") : Colors.White);
+		Button.FontAttributes = Selected ? FontAttributes.Bold : FontAttributes.None;
+	}
+
+	private async void OnSettingsClicked(object? Sender, EventArgs Args)
+	{
+		if (m_State == null || m_Syncing)
+		{
+			return;
+		}
+		CompanionState state = m_State;
+		Entry host = new() { Placeholder = "Desktop IPv4 address or host name", Text = state.Host, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
+		Entry port = new() { Placeholder = "47831", Text = state.Port.ToString(CultureInfo.InvariantCulture), Keyboard = Keyboard.Numeric };
+		Entry secret = new() { Placeholder = "32-character pairing secret", Text = state.PairingSecret, IsPassword = true, MaxLength = 32, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
+		ContentPage page = new() { Title = "Sync settings" };
+		Button save = new() { Text = "Save and close" };
+		Button reset = new() { Text = "Pair another desktop" };
+		Button cancel = new() { Text = "Close without saving" };
+		save.Clicked += async (_, _) =>
+		{
+			if (!int.TryParse(port.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int portNumber) || portNumber is < 1 or > 65535)
+			{
+				await page.DisplayAlertAsync("Pairing not saved", "Enter a desktop port from 1 to 65535.", "OK");
+				return;
+			}
+			string newSecret = secret.Text?.Trim() ?? "";
+			if (newSecret.Length != 0 && (newSecret.Length != 32 || !newSecret.All(Uri.IsHexDigit)))
+			{
+				await page.DisplayAlertAsync("Pairing not saved", "The pairing secret must be 32 hexadecimal characters.", "OK");
+				return;
+			}
+			string oldHost = state.Host, oldSecret = state.PairingSecret, oldStatus = state.Status;
+			int oldPort = state.Port;
+			save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = false;
+			bool saved = false;
+			try
+			{
+				state.Host = host.Text?.Trim() ?? "";
+				state.Port = portNumber;
+				state.PairingSecret = newSecret;
+				state.Status = "Pairing settings saved securely on this device.";
+				await m_Store.SaveAsync(state);
+				saved = true;
+			}
+			catch (Exception ex)
+			{
+				state.Host = oldHost;
+				state.Port = oldPort;
+				state.PairingSecret = oldSecret;
+				state.Status = oldStatus;
+				await page.DisplayAlertAsync("Pairing not saved", ex.Message, "OK");
+			}
+			finally { save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = true; }
+			if (saved) await Navigation.PopModalAsync();
+		};
+		reset.Clicked += async (_, _) =>
+		{
+			string message = "This clears the saved desktop identity and secret, but keeps all pending changes. Queued changes remain bound to their original database and epoch; review them before connecting a different desktop.";
+			if (!await page.DisplayAlertAsync("Reset pairing?", message, "Reset pairing", "Cancel")) return;
+			string oldSecret = state.PairingSecret, oldId = state.DatabaseId, oldStatus = state.Status;
+			int? oldEpoch = state.Epoch;
+			SyncSnapshot? oldSnapshot = state.Snapshot;
+			bool oldPaused = state.IsPaused;
+			save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = false;
+			try
+			{
+				state.PairingSecret = "";
+				state.DatabaseId = "";
+				state.Epoch = null;
+				state.Snapshot = null;
+				state.IsPaused = false;
+				state.Status = "Pairing cleared. Pending changes were preserved.";
+				await m_Store.SaveAsync(state);
+				secret.Text = "";
+			}
+			catch (Exception ex)
+			{
+				state.PairingSecret = oldSecret;
+				state.DatabaseId = oldId;
+				state.Epoch = oldEpoch;
+				state.Snapshot = oldSnapshot;
+				state.IsPaused = oldPaused;
+				state.Status = oldStatus;
+				await page.DisplayAlertAsync("Pairing not reset", ex.Message, "OK");
+			}
+			finally { save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = true; }
+		};
+		cancel.Clicked += async (_, _) => await Navigation.PopModalAsync();
+		page.Content = new ScrollView
+		{
+			Content = new VerticalStackLayout
+			{
+				Padding = 20, Spacing = 12,
+				Children = { new Label { Text = "Desktop address" }, host, new Label { Text = "TCP port" }, port,
+					new Label { Text = "Pairing secret" }, secret, save, reset, cancel }
+			}
+		};
+		await Navigation.PushModalAsync(new NavigationPage(page));
+	}
+
+	private async void OnConnectivityChanged(object? Sender, ConnectivityChangedEventArgs Args)
+	{
+		if (m_State != null && !string.IsNullOrWhiteSpace(m_State.PairingSecret))
+		{
+			await SyncAsync(fShowErrors: false);
+		}
+	}
+
+	private async Task SyncAsync(bool fShowErrors)
+	{
+		if (m_State == null || m_Syncing)
+		{
+			return;
+		}
+		try
+		{
+			if (string.IsNullOrWhiteSpace(m_State.PairingSecret))
+			{
+				throw new InvalidOperationException("Enter the pairing secret shown by the desktop in Sync settings.");
+			}
+			m_Syncing = true;
+			UpdateRows();
+			m_StatusLabel.Text = "Connecting to desktop…";
+			m_State.Status = m_StatusLabel.Text;
+			await m_Store.SaveAsync(m_State);
+			await m_SyncClient.SyncAsync(m_State);
+			m_State.Status = BuildStatus();
+			m_StatusLabel.Text = m_State.Status;
+			await m_Store.SaveAsync(m_State);
+			UpdateRows();
+		}
+		catch (Exception ex)
+		{
+			if (m_State != null)
+			{
+				m_State.Status = ex.Message;
+				m_StatusLabel.Text = ex.Message;
+				try
+				{
+					await m_Store.SaveAsync(m_State);
+				}
+				catch (Exception saveException)
+				{
+					m_StatusLabel.Text += "\nCould not save local sync status: " + saveException.Message;
+				}
+			}
+			if (fShowErrors)
+			{
+				await DisplayAlertAsync("Sync did not finish", ex.Message, "OK");
+			}
+		}
+		finally
+		{
+			m_Syncing = false;
+			UpdateRows();
+		}
+	}
+
+	private string BuildStatus()
+	{
+		if (m_State == null)
+		{
+			return "Not connected.";
+		}
+		int conflicts = m_State.Pending.Count(operation => operation.Status is "conflict" or "rejected");
+		return conflicts > 0
+			? $"Synced. {m_State.Pending.Count} pending change(s), including {conflicts} requiring review."
+			: $"Synced at {DateTime.Now:HH:mm}. {m_State.Pending.Count} pending change(s).";
+	}
+
+	private async void OnPendingClicked(object? Sender, EventArgs Args)
+	{
+		if (m_State == null)
+		{
+			return;
+		}
+		await Navigation.PushAsync(new PendingOperationsPage(m_State, m_Store, () => SyncAsync(fShowErrors: true)));
+		UpdateRows();
+	}
+
+	private async Task AddNoteAsync(BatchSnapshot Batch)
+	{
+		string? text = await DisplayPromptAsync($"Note for batch #{Batch.Id}", "This appends to desktop notes.", "Queue note", "Cancel", maxLength: 4000, keyboard: Keyboard.Text);
+		if (text == null)
+		{
+			return;
+		}
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			await DisplayAlertAsync("Note not added", "Enter note text before saving.", "OK");
+			return;
+		}
+		JsonObject payload = new()
+		{
+			["batchId"] = Batch.Id,
+			["text"] = text.Trim(),
+			["createdAt"] = DateTimeOffset.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+		};
+		await QueueOperationAsync("addBatchNote", Batch.Id, payload);
+	}
+
+	private async Task AddTestAsync(BatchSnapshot Batch)
+	{
+		if (m_State?.Snapshot == null)
+		{
+			return;
+		}
+		BatchTestEntryPage page = new(Batch.NumRounds, Batch.Firearm, m_State.Snapshot.Firearms);
+		await Navigation.PushModalAsync(new NavigationPage(page));
+		if (page.Test != null)
+		{
+			await QueueOperationAsync("addBatchTest", Batch.Id, new JsonObject
+			{
+				["batchId"] = Batch.Id,
+				["test"] = page.Test
+			});
+		}
+	}
+
+	private async Task RecordFiredAsync(AmmoSnapshot Ammo)
+	{
+		if (m_State?.Snapshot == null || !Ammo.CanRecord || Ammo.Archived)
+		{
+			await DisplayAlertAsync("Cannot record ammunition", "This ammunition entry is ambiguous or archived. Record it on the desktop instead.", "OK");
+			return;
+		}
+		string? quantityText = await DisplayPromptAsync("Record fired ammunition", $"Selected: {Ammo.Description}\nOn hand: {Ammo.OnHand:N0}", "Continue", "Cancel", keyboard: Keyboard.Numeric);
+		if (quantityText == null)
+		{
+			return;
+		}
+		if (!int.TryParse(quantityText, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity) ||
+			quantity < 1 || quantity > 1_000_000 || quantity > Ammo.OnHand)
+		{
+			await DisplayAlertAsync("Invalid quantity", $"Enter a whole number from 1 to {Math.Min(1_000_000, (int)Math.Max(0, Ammo.OnHand))}.", "OK");
+			return;
+		}
+		string? location = await DisplayPromptAsync("Firing location", "Required for the inventory transaction.", "Queue", "Cancel", maxLength: 100);
+		if (location == null)
+		{
+			return;
+		}
+		if (string.IsNullOrWhiteSpace(location))
+		{
+			await DisplayAlertAsync("Location required", "Enter the firing location.", "OK");
+			return;
+		}
+		JsonObject payload = new()
+		{
+			["ammoKey"] = Ammo.Key,
+			["quantity"] = quantity,
+			["location"] = location.Trim(),
+			["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+		};
+		await QueueOperationAsync("recordFired", 0, payload);
+	}
+
+	private async Task QueueOperationAsync(string Type, int BatchId, JsonObject Payload)
+	{
+		if (m_State == null)
+		{
+			return;
+		}
+		if (m_State.IsPaused || string.IsNullOrWhiteSpace(m_State.DatabaseId) || !m_State.Epoch.HasValue)
+		{
+			await DisplayAlertAsync("Sync not ready", "Sync successfully with the desktop before queueing changes. No operation was added.", "OK");
+			return;
+		}
+		PendingOperation operation = new()
+		{
+			Type = Type,
+			BatchId = BatchId,
+			TargetDatabaseId = m_State.DatabaseId,
+			TargetEpoch = m_State.Epoch.Value,
+			Payload = Payload,
+			Status = "queued"
+		};
+		m_State.Pending.Add(operation);
+		m_State.Status = operation.Summary + " saved to the encrypted pending queue.";
+		try
+		{
+			await m_Store.SaveAsync(m_State);
+			m_StatusLabel.Text = m_State.Status;
+			UpdateRows();
+			await SyncAsync(fShowErrors: false);
+		}
+		catch (Exception ex)
+		{
+			m_State.Pending.Remove(operation);
+			m_StatusLabel.Text = "The change could not be saved to the encrypted queue: " + ex.Message;
+			await DisplayAlertAsync("Change not queued", m_StatusLabel.Text, "OK");
+			UpdateRows();
+		}
+	}
+
+	private sealed class ArchivedAmmoConverter : IValueConverter
+	{
+		public object Convert(object? Value, Type TargetType, object? Parameter, CultureInfo Culture)
+		{
+			return Value is bool canRecord && canRecord;
+		}
+
+		public object ConvertBack(object? Value, Type TargetType, object? Parameter, CultureInfo Culture)
+		{
+			throw new NotSupportedException();
+		}
+	}
+
+	private sealed class PrimaryTestConverter : IValueConverter
+	{
+		public object Convert(object? Value, Type TargetType, object? Parameter, CultureInfo Culture)
+		{
+			return Value is bool primary && primary ? "Primary test" : "Additional test";
+		}
+
+		public object ConvertBack(object? Value, Type TargetType, object? Parameter, CultureInfo Culture)
+		{
+			throw new NotSupportedException();
+		}
 	}
 }
