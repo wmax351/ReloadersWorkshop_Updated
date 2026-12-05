@@ -23,6 +23,28 @@ public class cSupply : cPrintObject, IComparable
 
 	private cManufacturer m_Manufacturer;
 
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strShortName;
+
+	public string ShortName { get => m_strShortName ?? ""; set => m_strShortName = value?.Trim() ?? ""; }
+
+	public string DisplayShortName(string FullName)
+	{
+		string manufacturer = Manufacturer?.Name ?? "";
+		string shortManufacturer = Manufacturer?.DisplayName(true) ?? "";
+		if (!string.IsNullOrWhiteSpace(ShortName))
+		{
+			return string.IsNullOrWhiteSpace(shortManufacturer) ? ShortName : shortManufacturer + " " + ShortName;
+		}
+		if (!string.IsNullOrEmpty(manufacturer) && !string.Equals(manufacturer, shortManufacturer, StringComparison.Ordinal) &&
+			FullName.StartsWith(manufacturer, StringComparison.Ordinal) &&
+			(FullName.Length == manufacturer.Length || !char.IsLetterOrDigit(FullName[manufacturer.Length])))
+		{
+			return shortManufacturer + FullName.Substring(manufacturer.Length);
+		}
+		return FullName;
+	}
+
 	private double m_dQuantityOnHand;
 
 	private double m_dQuantity;
@@ -282,6 +304,7 @@ public class cSupply : cPrintObject, IComparable
 		XMLDocument.CreateElement("Manufacturer", m_Manufacturer.Name, XMLParentElement);
 		if (!fIdentityOnly)
 		{
+			XMLDocument.CreateElement("ShortName", ShortName, XMLParentElement);
 			XMLDocument.CreateElement("CrossUse", m_fCrossUse, XMLParentElement);
 			XMLDocument.CreateElement("MinStockLevel", m_dMinimumStockLevel, XMLParentElement);
 			XMLDocument.CreateElement("Quantity", m_dQuantity, XMLParentElement);
@@ -308,6 +331,9 @@ public class cSupply : cPrintObject, IComparable
 				break;
 			case "Manufacturer":
 				m_Manufacturer = DataFiles.GetManufacturerByName(xmlNode.FirstChild.Value);
+				break;
+			case "ShortName":
+				XMLDocument.Import(xmlNode, out m_strShortName);
 				break;
 			case "CrossUse":
 				XMLDocument.Import(xmlNode, out m_fCrossUse);
@@ -351,6 +377,11 @@ public class cSupply : cPrintObject, IComparable
 	public int Append(cSupply Supply, bool fCountOnly = false)
 	{
 		int num = 0;
+		if (string.IsNullOrWhiteSpace(ShortName) && !string.IsNullOrWhiteSpace(Supply.ShortName))
+		{
+			if (!fCountOnly) ShortName = Supply.ShortName;
+			num++;
+		}
 		if (m_dQuantity == 0.0 && Supply.m_dQuantity != 0.0)
 		{
 			if (!fCountOnly)
@@ -499,6 +530,7 @@ public class cSupply : cPrintObject, IComparable
 		m_eType = Supply.m_eType;
 		m_eFirearmType = Supply.m_eFirearmType;
 		m_Manufacturer = Supply.m_Manufacturer;
+		m_strShortName = Supply.m_strShortName;
 		m_dQuantity = Supply.m_dQuantity;
 		m_dCost = Supply.m_dCost;
 		m_dQuantityOnHand = Supply.m_dQuantityOnHand;

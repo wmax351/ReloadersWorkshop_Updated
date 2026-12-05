@@ -377,10 +377,10 @@ public class cLoadDataListView : cListView
 		Item.Text = Load.Caliber.ToString() + (Load.Archived ? " (Archived)" : "");
 		Item.Tag = Load;
 		Item.Checked = Load.Checked;
-		Item.SubItems.Add(Load.Bullet.ToWeightString());
-		Item.SubItems.Add(Load.Powder.ToString());
-		Item.SubItems.Add(Load.Primer.ToShortString());
-		Item.SubItems.Add(Load.Case.ToShortString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Bullet.DisplayShortName(Load.Bullet.ToWeightString()) : Load.Bullet.ToWeightString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Powder.DisplayShortName(Load.Powder.ToString()) : Load.Powder.ToString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Primer.DisplayShortName(Load.Primer.ToShortString()) : Load.Primer.ToShortString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Case.DisplayShortName(Load.Case.ToShortString()) : Load.Case.ToShortString());
 		int num = 6;
 		foreach (cCharge charge in Load.ChargeList)
 		{

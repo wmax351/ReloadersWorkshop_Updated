@@ -38,6 +38,87 @@ public static class AndroidFilterTests
         if (SnapshotFilters.Batches(batches, false, ".45").Single().Id != 3 ||
             SnapshotFilters.Ammo(ammo, false, "missing").Count != 0)
             throw new Exception("Caliber selection returned unexpected records.");
+        batches[0].Bullet = "Bullet A";
+        batches[0].Case = "Case A";
+        batches[0].Powder = "Powder A";
+        var records = new List<AmmoSnapshot> {
+            new() { Key = "linked", Reload = true, BatchId = 1 },
+            new() { Key = "factory", Reload = false, BatchId = 1 },
+            new() { Key = "missing", Reload = true, BatchId = 99 },
+            new() { Key = "duplicate", Reload = true, BatchId = 2 }
+        };
+        batches.Add(new BatchSnapshot { Id = 2 });
+        var cards = AmmoCard.Create(records, batches);
+        if (cards[0].Ammo != records[0] || cards[0].Bullet != "Bullet A" ||
+            cards[0].Case != "Case A" || cards[0].Powder != "Powder A")
+            throw new Exception("Linked ammunition must display its matching batch components.");
+        if (cards.Skip(1).Any(card => card.Bullet != "Unavailable" ||
+            card.Case != "Unavailable" || card.Powder != "Unavailable"))
+            throw new Exception("Factory, missing and ambiguous batch details must be unavailable.");
+        batches[0].Case = "";
+        if (AmmoCard.Create(records, batches)[0].Case != "Unavailable")
+            throw new Exception("A missing component must be shown as unavailable.");
+        batches[0].ShortBullet = "Maker B";
+        batches[0].ShortPowder = "Maker P";
+        records[0].Description = "Full ammunition description";
+        records[0].ShortDescription = "Maker A";
+        var shortCard = AmmoCard.Create(records, batches)[0];
+        if (shortCard.Bullet != "Maker B" || shortCard.Powder != "Maker P" ||
+            shortCard.Ammo.DisplayDescription != "Maker A")
+            throw new Exception("Companion cards must prefer available short names.");
+        records[0].ShortDescription = "";
+        batches[0].ShortBullet = "";
+        if (AmmoCard.Create(records, batches)[0].Bullet != "Bullet A" ||
+            records[0].DisplayDescription != "Full ammunition description")
+            throw new Exception("Older snapshots must fall back to full descriptions.");
+        var oldSnapshot = System.Text.Json.JsonSerializer.Deserialize<SyncSnapshot>(
+            "{\"batches\":[{\"bullet\":\"Old bullet\",\"powder\":\"Old powder\",\"case\":\"Old case\"}],\"ammo\":[{\"description\":\"Old ammo\"}]}",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        if (oldSnapshot.Batches[0].DisplayBullet != "Old bullet" ||
+            oldSnapshot.Ammo[0].DisplayDescription != "Old ammo")
+            throw new Exception("Legacy JSON snapshots must show their original descriptions.");
+        var newSnapshot = System.Text.Json.JsonSerializer.Deserialize<SyncSnapshot>(
+            "{\"batches\":[{\"bullet\":\"Full\",\"shortBullet\":\"Short\"}],\"ammo\":[{\"description\":\"Full\",\"shortDescription\":\"Short\"}]}",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        if (newSnapshot.Batches[0].DisplayBullet != "Short" || newSnapshot.Ammo[0].DisplayDescription != "Short")
+            throw new Exception("New JSON snapshots must show short descriptions.");
+
+        var state = System.Text.Json.JsonSerializer.Deserialize<CompanionState>("{}")!;
+        if (state.FiringLocations.Count != 0)
+            throw new Exception("Older saved state must start with an empty location history.");
+        state.RememberFiringLocation("Range A");
+        state.RememberFiringLocation("Range B");
+        state.RememberFiringLocation("range a");
+        var persistedState = System.Text.Json.JsonSerializer.Deserialize<CompanionState>(
+            System.Text.Json.JsonSerializer.Serialize(state))!;
+        if (persistedState.FiringLocations.Count != 2 || persistedState.FiringLocations[0] != "range a" ||
+            persistedState.FiringLocations[1] != "Range B")
+            throw new Exception("Location history must persist in most-recent order without duplicates.");
+        var firedAmmo = new AmmoSnapshot { Key = "ammo key", OnHand = 10 };
+        var payload = FiredAmmoEntry.CreatePayload(firedAmmo, "3", " Range A ", new DateTime(2026, 12, 3));
+        if (payload["ammoKey"]!.GetValue<string>() != "ammo key" ||
+            payload["quantity"]!.GetValue<int>() != 3 ||
+            payload["location"]!.GetValue<string>() != "Range A" ||
+            payload["date"]!.GetValue<string>() != "2026-12-03")
+            throw new Exception("Fired-ammo payload must preserve the entered quantity, location and date.");
+        foreach (var invalid in new[] { "", "0", "11", "1.5", "1000001" })
+        {
+            try
+            {
+                FiredAmmoEntry.CreatePayload(firedAmmo, invalid, "Range A", DateTime.Today);
+                throw new Exception("Invalid fired quantity was accepted: " + invalid);
+            }
+            catch (FormatException) { }
+        }
+        foreach (var invalid in new[] { "", "   ", new string('x', 101) })
+        {
+            try
+            {
+                FiredAmmoEntry.CreatePayload(firedAmmo, "1", invalid, DateTime.Today);
+                throw new Exception("Invalid location was accepted.");
+            }
+            catch (FormatException) { }
+        }
     }
 }
 '@

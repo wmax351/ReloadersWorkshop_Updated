@@ -119,9 +119,13 @@ public class cPreferences
 	[System.Runtime.Serialization.OptionalField]
 	private bool m_fShowArchivedLoads;
 
+	[System.Runtime.Serialization.OptionalField]
+	private bool m_fUseShortNames;
+
 	public bool KeepZeroAmmoIndefinitely { get => m_fKeepZeroAmmoIndefinitely; set => m_fKeepZeroAmmoIndefinitely = value; }
 	public bool ShowArchivedAmmo { get => m_fShowArchivedAmmo; set => m_fShowArchivedAmmo = value; }
 	public bool ShowArchivedLoads { get => m_fShowArchivedLoads; set => m_fShowArchivedLoads = value; }
+	public bool UseShortNames { get => m_fUseShortNames; set => m_fUseShortNames = value; }
 
 	[System.Runtime.Serialization.OnDeserializing]
 	private void SetRetentionDefault(System.Runtime.Serialization.StreamingContext context)
@@ -3803,6 +3807,7 @@ public class cPreferences
 		XMLDocument.CreateElement("KeepZeroAmmoIndefinitely", m_fKeepZeroAmmoIndefinitely, xmlElement);
 		XMLDocument.CreateElement("ShowArchivedAmmo", m_fShowArchivedAmmo, xmlElement);
 		XMLDocument.CreateElement("ShowArchivedLoads", m_fShowArchivedLoads, xmlElement);
+		XMLDocument.CreateElement("UseShortNames", m_fUseShortNames, xmlElement);
 		XMLDocument.CreateElement("BackupOK", m_fBackupOK, xmlElement);
 		XMLDocument.CreateElement("AutoBackup", m_fAutoBackup, xmlElement);
 		XMLDocument.CreateElement("BackupFolder", m_strBackupFolder, xmlElement);
@@ -4009,6 +4014,10 @@ public class cPreferences
 			case "ShowArchivedLoads":
 				if (!fCountOnly)
 					XMLDocument.Import(xmlNode, out m_fShowArchivedLoads);
+				break;
+			case "UseShortNames":
+				if (!fCountOnly)
+					XMLDocument.Import(xmlNode, out m_fUseShortNames);
 				break;
 			case "UseLastPurchase":
 				if (!fCountOnly)

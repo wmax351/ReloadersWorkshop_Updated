@@ -8,6 +8,13 @@ public class cManufacturer : IComparable
 {
 	private string m_strName = "";
 
+	[System.Runtime.Serialization.OptionalField]
+	private string m_strShortName;
+
+	public string ShortName { get => m_strShortName ?? ""; set => m_strShortName = value?.Trim() ?? ""; }
+
+	public string DisplayName(bool UseShortNames) => UseShortNames && !string.IsNullOrWhiteSpace(ShortName) ? ShortName : Name;
+
 	private string m_strWebsite = "";
 
 	private bool m_fWebsiteVisited;
@@ -394,6 +401,7 @@ public class cManufacturer : IComparable
 	{
 		XmlElement xmlElement = XMLDocument.CreateElement(ExportName, XMLParentElement);
 		XMLDocument.CreateElement("Name", m_strName, xmlElement);
+		XMLDocument.CreateElement("ShortName", ShortName, xmlElement);
 		XMLDocument.CreateElement("Website", m_strWebsite, xmlElement);
 		XMLDocument.CreateElement("HeadStamp", m_strHeadStamp, xmlElement);
 		XMLDocument.CreateElement("Ammo", m_fAmmo, xmlElement);
@@ -428,6 +436,9 @@ public class cManufacturer : IComparable
 			{
 			case "Name":
 				XMLDocument.Import(xmlNode, out m_strName);
+				break;
+			case "ShortName":
+				XMLDocument.Import(xmlNode, out m_strShortName);
 				break;
 			case "Website":
 				XMLDocument.Import(xmlNode, out m_strWebsite);
@@ -519,6 +530,11 @@ public class cManufacturer : IComparable
 	public int Append(cManufacturer Manufacturer, bool fCountOnly = false)
 	{
 		int num = 0;
+		if (string.IsNullOrWhiteSpace(ShortName) && !string.IsNullOrWhiteSpace(Manufacturer.ShortName))
+		{
+			if (!fCountOnly) ShortName = Manufacturer.ShortName;
+			num++;
+		}
 		if (string.IsNullOrEmpty(m_strWebsite) && !string.IsNullOrEmpty(Manufacturer.m_strWebsite))
 		{
 			if (!fCountOnly)
@@ -733,6 +749,7 @@ public class cManufacturer : IComparable
 	public void Copy(cManufacturer Manufacturer)
 	{
 		m_strName = Manufacturer.m_strName;
+		m_strShortName = Manufacturer.m_strShortName;
 		m_strWebsite = Manufacturer.m_strWebsite;
 		m_fWebsiteVisited = Manufacturer.m_fWebsiteVisited;
 		m_fAmmo = Manufacturer.m_fAmmo;

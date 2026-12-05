@@ -58,11 +58,11 @@ public class cCopyChargeListView : cListView
 		{
 			return null;
 		}
-		ListViewItem listViewItem = new ListViewItem(Load.Bullet.ToString());
+		ListViewItem listViewItem = new ListViewItem(m_DataFiles.Preferences.UseShortNames ? Load.Bullet.DisplayShortName(Load.Bullet.ToString()) : Load.Bullet.ToString());
 		listViewItem.Tag = Load;
 		listViewItem.Checked = Load.Checked;
-		listViewItem.SubItems.Add(Load.Primer.ToShortString());
-		listViewItem.SubItems.Add(Load.Case.ToShortString());
+		listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Primer.DisplayShortName(Load.Primer.ToShortString()) : Load.Primer.ToShortString());
+		listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Case.DisplayShortName(Load.Case.ToShortString()) : Load.Case.ToShortString());
 		int num = 4;
 		foreach (cCharge charge in Load.ChargeList)
 		{

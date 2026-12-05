@@ -7691,6 +7691,9 @@ public partial class cMainForm : Form
 		};
 		m_CompanionSyncMenuItem = new ToolStripMenuItem("&Companion Sync...");
 		ToolsMenuItem.DropDownItems.Add(new ToolStripSeparator());
+		ToolStripMenuItem shortNamesMenuItem = new ToolStripMenuItem("Short &Names...");
+		shortNamesMenuItem.Click += OnShortNamesClicked;
+		ToolsMenuItem.DropDownItems.Add(shortNamesMenuItem);
 		ToolsMenuItem.DropDownItems.Add(m_CompanionSyncMenuItem);
 		m_CompanionSyncMenuItem.Click += OnCompanionSyncClicked;
 		m_DataFiles.Preferences.Dev = fDev;
@@ -8360,6 +8363,17 @@ public partial class cMainForm : Form
 		else
 		{
 			m_CompanionSyncForm.Activate();
+		}
+	}
+
+	private void OnShortNamesClicked(object Sender, EventArgs Args)
+	{
+		using cShortNamesForm form = new cShortNamesForm(m_DataFiles);
+		if (form.ShowDialog(this) == DialogResult.OK)
+		{
+			if (m_fManufacturerTabInitialized) PopulateManufacturersListView();
+			if (m_fLoadDataTabInitialized) PopulateLoadDataListView();
+			RefreshSyncDataViews();
 		}
 	}
 

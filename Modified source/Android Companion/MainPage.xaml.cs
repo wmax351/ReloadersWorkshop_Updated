@@ -176,15 +176,15 @@ public partial class MainPage : ContentPage
 		Label id = new() { FontAttributes = FontAttributes.Bold, FontSize = 17 };
 		id.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Id), stringFormat: "Batch #{0}"));
 		Label load = new() { FontSize = 15, LineBreakMode = LineBreakMode.WordWrap };
-		load.SetBinding(Label.TextProperty, nameof(BatchSnapshot.Load));
+		load.SetBinding(Label.TextProperty, nameof(BatchSnapshot.DisplayLoad));
 		Label bullet = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-		bullet.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Bullet), stringFormat: "Bullet: {0}"));
+		bullet.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.DisplayBullet), stringFormat: "Bullet: {0}"));
 		Label cartridgeCase = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-		cartridgeCase.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Case), stringFormat: "Case: {0}"));
+		cartridgeCase.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.DisplayCase), stringFormat: "Case: {0}"));
 		Label powder = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-		powder.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Powder), stringFormat: "Powder: {0}"));
+		powder.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.DisplayPowder), stringFormat: "Powder: {0}"));
 		Label primer = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-		primer.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.Primer), stringFormat: "Primer: {0}"));
+		primer.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.DisplayPrimer), stringFormat: "Primer: {0}"));
 		Label charge = new() { FontSize = 13 };
 		charge.SetBinding(Label.TextProperty, new Binding(nameof(BatchSnapshot.PowderWeight), stringFormat: "Charge: {0} gr"));
 		Label coal = new() { FontSize = 13 };
@@ -261,13 +261,22 @@ public partial class MainPage : ContentPage
 	{
 		VerticalStackLayout content = new() { Spacing = 5 };
 		Label description = new() { FontAttributes = FontAttributes.Bold, FontSize = 16, LineBreakMode = LineBreakMode.WordWrap };
-		description.SetBinding(Label.TextProperty, nameof(AmmoSnapshot.Description));
+		description.SetBinding(Label.TextProperty, $"{nameof(AmmoCard.Ammo)}.{nameof(AmmoSnapshot.DisplayDescription)}");
 		Label details = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-		details.SetBinding(Label.TextProperty, new Binding(nameof(AmmoSnapshot.OnHand), stringFormat: "On hand: {0:N0}"));
+		details.SetBinding(Label.TextProperty, new Binding($"{nameof(AmmoCard.Ammo)}.{nameof(AmmoSnapshot.OnHand)}", stringFormat: "On hand: {0:N0}"));
 		Label identity = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
-		identity.SetBinding(Label.TextProperty, new Binding(nameof(AmmoSnapshot.PartNumber), stringFormat: "Part number: {0}"));
+		identity.SetBinding(Label.TextProperty, new Binding($"{nameof(AmmoCard.Ammo)}.{nameof(AmmoSnapshot.PartNumber)}", stringFormat: "Part number: {0}"));
+		Label bullet = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		bullet.SetBinding(Label.TextProperty, new Binding(nameof(AmmoCard.Bullet), stringFormat: "Bullet: {0}"));
+		Label cartridgeCase = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		cartridgeCase.SetBinding(Label.TextProperty, new Binding(nameof(AmmoCard.Case), stringFormat: "Case: {0}"));
+		Label powder = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+		powder.SetBinding(Label.TextProperty, new Binding(nameof(AmmoCard.Powder), stringFormat: "Powder: {0}"));
 		content.Children.Add(description);
 		content.Children.Add(identity);
+		content.Children.Add(bullet);
+		content.Children.Add(cartridgeCase);
+		content.Children.Add(powder);
 		Button fired = new()
 		{
 			Text = "Record fired",
@@ -276,12 +285,12 @@ public partial class MainPage : ContentPage
 			HorizontalOptions = LayoutOptions.End
 		};
 		fired.SetBinding(BindableObject.BindingContextProperty, new Binding("."));
-		fired.SetBinding(IsEnabledProperty, new Binding(nameof(AmmoSnapshot.CanRecord), converter: new ArchivedAmmoConverter()));
+		fired.SetBinding(IsEnabledProperty, new Binding($"{nameof(AmmoCard.Ammo)}.{nameof(AmmoSnapshot.CanRecord)}", converter: new ArchivedAmmoConverter()));
 		fired.Clicked += async (sender, _) =>
 		{
-			if ((sender as Button)?.BindingContext is AmmoSnapshot ammo)
+			if ((sender as Button)?.BindingContext is AmmoCard card)
 			{
-				await RecordFiredAsync(ammo);
+				await RecordFiredAsync(card.Ammo);
 			}
 		};
 		Grid inventory = new()
@@ -339,7 +348,7 @@ public partial class MainPage : ContentPage
 		}
 		finally { m_UpdatingFilters = false; }
 		m_Collection.ItemsSource = m_ShowAmmo
-			? m_State.Snapshot == null ? null : SnapshotFilters.Ammo(m_State.Snapshot.Ammo, m_HideZero, selected)
+			? m_State.Snapshot == null ? null : AmmoCard.Create(SnapshotFilters.Ammo(m_State.Snapshot.Ammo, m_HideZero, selected), m_State.Snapshot.Batches)
 			: m_State.Snapshot == null ? null : (System.Collections.IEnumerable)SnapshotFilters.Batches(m_State.Snapshot.Batches, m_HideArchived, selected);
 		SetNavigationButtonState(m_BatchesButton, !m_ShowAmmo);
 		SetNavigationButtonState(m_AmmoButton, m_ShowAmmo);
@@ -581,35 +590,9 @@ public partial class MainPage : ContentPage
 			await DisplayAlertAsync("Cannot record ammunition", "This ammunition entry is ambiguous or archived. Record it on the desktop instead.", "OK");
 			return;
 		}
-		string? quantityText = await DisplayPromptAsync("Record fired ammunition", $"Selected: {Ammo.Description}\nOn hand: {Ammo.OnHand:N0}", "Continue", "Cancel", keyboard: Keyboard.Numeric);
-		if (quantityText == null)
-		{
-			return;
-		}
-		if (!int.TryParse(quantityText, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity) ||
-			quantity < 1 || quantity > 1_000_000 || quantity > Ammo.OnHand)
-		{
-			await DisplayAlertAsync("Invalid quantity", $"Enter a whole number from 1 to {Math.Min(1_000_000, (int)Math.Max(0, Ammo.OnHand))}.", "OK");
-			return;
-		}
-		string? location = await DisplayPromptAsync("Firing location", "Required for the inventory transaction.", "Queue", "Cancel", maxLength: 100);
-		if (location == null)
-		{
-			return;
-		}
-		if (string.IsNullOrWhiteSpace(location))
-		{
-			await DisplayAlertAsync("Location required", "Enter the firing location.", "OK");
-			return;
-		}
-		JsonObject payload = new()
-		{
-			["ammoKey"] = Ammo.Key,
-			["quantity"] = quantity,
-			["location"] = location.Trim(),
-			["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-		};
-		await QueueOperationAsync("recordFired", 0, payload);
+		FiredAmmoEntryPage page = new(Ammo, m_State.FiringLocations,
+			payload => QueueOperationAsync("recordFired", 0, payload));
+		await Navigation.PushModalAsync(new NavigationPage(page));
 	}
 
 	private async Task QueueOperationAsync(string Type, int BatchId, JsonObject Payload)
@@ -634,20 +617,27 @@ public partial class MainPage : ContentPage
 		};
 		m_State.Pending.Add(operation);
 		m_State.Status = operation.Summary + " saved to the encrypted pending queue.";
+		List<string> previousLocations = m_State.FiringLocations.ToList();
+		if (Type == "recordFired")
+		{
+			m_State.RememberFiringLocation(Payload["location"]!.GetValue<string>());
+		}
 		try
 		{
 			await m_Store.SaveAsync(m_State);
-			m_StatusLabel.Text = m_State.Status;
-			UpdateRows();
-			await SyncAsync(fShowErrors: false);
 		}
 		catch (Exception ex)
 		{
 			m_State.Pending.Remove(operation);
-			m_StatusLabel.Text = "The change could not be saved to the encrypted queue: " + ex.Message;
+			m_State.FiringLocations = previousLocations;
+			m_State.Status = m_StatusLabel.Text = "The change could not be saved to the encrypted queue: " + ex.Message;
 			await DisplayAlertAsync("Change not queued", m_StatusLabel.Text, "OK");
 			UpdateRows();
+			return;
 		}
+		m_StatusLabel.Text = m_State.Status;
+		UpdateRows();
+		await SyncAsync(fShowErrors: false);
 	}
 
 	private sealed class ArchivedAmmoConverter : IValueConverter

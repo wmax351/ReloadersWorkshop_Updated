@@ -25,8 +25,8 @@ Each encrypted frame contains one UTF-8 JSON object. The client sends:
 The server replies with `{"ok":true,"snapshot":{...}}`. The snapshot contains:
 
 - `protocol`, `databaseId`, `epoch`, and UTC `generated` timestamp.
-- `batches`: batch `id`, `userId`, loaded date, load components, firearm, load measurements, notes, archive state, and tests. A test includes a `primary` flag, date, firearm, location, round count, shot count, muzzle velocity, best group, range, and notes.
-- `ammo`: stable-within-this-database `key`, description, caliber, manufacturer, part number, type, batch ID, reload/archive flags, quantity on hand, and `canRecord`.
+- `batches`: batch `id`, `userId`, loaded date, load components, firearm, load measurements, notes, archive state, and tests. Optional `shortLoad`, `shortBullet`, `shortCase`, `shortPowder`, and `shortPrimer` are display-only; use the corresponding full field when absent. A test includes a `primary` flag, date, firearm, location, round count, shot count, muzzle velocity, best group, range, and notes.
+- `ammo`: stable-within-this-database `key`, description, optional display-only `shortDescription`, caliber, manufacturer, part number, type, batch ID, reload/archive flags, quantity on hand, and `canRecord`. Short names never affect the key.
 - `firearms`: unambiguous desktop firearm display names.
 
 Values use desktop units: temperature °F, altitude ft, pressure inHg, humidity 0–1, wind speed mph, wind direction degrees, group size inches, range yards, and velocity fps. Dates are `yyyy-MM-dd`; the snapshot's `generated` value is UTC ISO 8601.

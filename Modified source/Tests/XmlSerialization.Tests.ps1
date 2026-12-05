@@ -12,6 +12,125 @@ $powder = New-Object ReloadersWorkShop.cPowder($false)
 $powder.Manufacturer = $manufacturer
 $powder.Type = 'Example'
 
+$namesData = New-Object ReloadersWorkShop.cDataFiles
+$namesManufacturer = New-Object ReloadersWorkShop.cManufacturer
+$namesManufacturer.Name = 'Full Manufacturer'
+$namesManufacturer.ShortName = 'FM'
+$namesManufacturer.Powder = $true
+$namesData.ManufacturerList.Add($namesManufacturer)
+$namesPowder = New-Object ReloadersWorkShop.cPowder($false)
+$namesPowder.Manufacturer = $namesManufacturer
+$namesPowder.Model = 'Full Model'
+$namesPowder.ShortName = 'Short Model'
+$namesDoc = New-Object ReloadersWorkShop.cRWXMLDocument($namesData)
+$namesRoot = $namesDoc.CreateElement('Root')
+$namesManufacturer.Export($namesDoc, $namesRoot)
+$namesPowder.Export($namesDoc, $namesRoot, $false, $false)
+$manufacturerCopy = New-Object ReloadersWorkShop.cManufacturer
+if (-not $manufacturerCopy.Import($namesDoc, $namesRoot.SelectSingleNode('Manufacturer')) -or $manufacturerCopy.ShortName -ne 'FM') {
+    throw 'Manufacturer short name was not preserved in XML'
+}
+$powderCopy = New-Object ReloadersWorkShop.cPowder($false)
+if (-not $powderCopy.Import($namesDoc, $namesRoot.SelectSingleNode('Powder'), $namesData) -or $powderCopy.ShortName -ne 'Short Model') {
+    throw 'Supply short name was not preserved in XML'
+}
+$identityRoot = $namesDoc.CreateElement('Root')
+$namesPowder.Export($namesDoc, $identityRoot, $true, $false)
+if ($identityRoot.SelectSingleNode('PowderIdentity/ShortName') -ne $null) {
+    throw 'Supply short name was incorrectly added to an identity'
+}
+if ($namesPowder.DisplayShortName($namesPowder.ToString()) -ne 'FM Short Model' -or
+    (New-Object ReloadersWorkShop.cPowder($namesPowder)).ShortName -ne 'Short Model' -or
+    (New-Object ReloadersWorkShop.cManufacturer($namesManufacturer)).ShortName -ne 'FM') {
+    throw 'Short display names or copy operations failed'
+}
+$namesPowder.ShortName = ''
+if ($namesPowder.DisplayShortName($namesPowder.ToString()) -ne 'FM Full Model') {
+    throw 'Manufacturer abbreviation must preserve the full component description'
+}
+$namesManufacturer.ShortName = ''
+if ($namesPowder.DisplayShortName($namesPowder.ToString()) -ne $namesPowder.ToString()) {
+    throw 'Missing abbreviations must preserve the full description'
+}
+$incomingManufacturer = New-Object ReloadersWorkShop.cManufacturer
+$incomingManufacturer.Name = $namesManufacturer.Name
+$incomingManufacturer.ShortName = 'FM'
+if ($namesManufacturer.Append($incomingManufacturer, $true) -ne 1 -or $namesManufacturer.ShortName -ne '') {
+    throw 'Manufacturer merge preflight changed the short name'
+}
+$namesManufacturer.Append($incomingManufacturer, $false) | Out-Null
+$namesPowder.Append($powderCopy, $false) | Out-Null
+if ($namesManufacturer.ShortName -ne 'FM' -or $namesPowder.ShortName -ne 'Short Model') {
+    throw 'Merge did not preserve incoming short names'
+}
+$formatter = New-Object System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+$stream = New-Object System.IO.MemoryStream
+try {
+    $formatter.Serialize($stream, $namesPowder)
+    $stream.Position = 0
+    $roundTrip = $formatter.Deserialize($stream)
+    if ($roundTrip.ShortName -ne 'Short Model' -or $roundTrip.Manufacturer.ShortName -ne 'FM') {
+        throw 'Binary serialization lost short names'
+    }
+} finally { $stream.Dispose() }
+$oldManufacturer = $namesDoc.CreateElement('Manufacturer')
+$oldManufacturer.InnerXml = '<Name>Old Manufacturer</Name>'
+$oldCopy = New-Object ReloadersWorkShop.cManufacturer
+$oldCopy.Import($namesDoc, $oldManufacturer) | Out-Null
+if ($oldCopy.ShortName -ne '') { throw 'Legacy XML without short names did not retain the default' }
+$emptyRoot = $namesDoc.CreateElement('Root')
+$oldCopy.Export($namesDoc, $emptyRoot)
+$emptyCopy = New-Object ReloadersWorkShop.cManufacturer
+$emptyCopy.Import($namesDoc, $emptyRoot.SelectSingleNode('Manufacturer')) | Out-Null
+if ($emptyCopy.ShortName -ne '') { throw 'Empty short name did not survive XML export and import' }
+$preference = New-Object ReloadersWorkShop.Preferences.cPreferences
+$preference.UseShortNames = $true
+$stream = New-Object System.IO.MemoryStream
+try {
+    $formatter.Serialize($stream, $preference)
+    $stream.Position = 0
+    if (-not $formatter.Deserialize($stream).UseShortNames) {
+        throw 'Binary serialization lost the short-name display preference'
+    }
+} finally { $stream.Dispose() }
+$namesData.PowderList.Add($namesPowder)
+$form = New-Object ReloadersWorkShop.cShortNamesForm($namesData)
+try {
+    $flags = [Reflection.BindingFlags]'Instance,NonPublic'
+    $grid = $form.GetType().GetField('m_Grid', $flags).GetValue($form)
+    $toggle = $form.GetType().GetField('m_UseShortNames', $flags).GetValue($form)
+    $manufacturerRow = @($grid.Rows | Where-Object { $_.Tag -eq $namesManufacturer })[0]
+    $powderRow = @($grid.Rows | Where-Object { $_.Tag -eq $namesPowder })[0]
+    $manufacturerRow.Cells['ShortName'].Value = 'Edit Maker'
+    $powderRow.Cells['ShortName'].Value = 'Edit Powder'
+    $toggle.Checked = $true
+    if ($namesManufacturer.ShortName -ne 'FM' -or $namesPowder.ShortName -ne 'Short Model') {
+        throw 'Editing the short-name dialog mutated data before save'
+    }
+    $form.GetType().GetMethod('OnSave', $flags).Invoke($form, @($form, [EventArgs]::Empty)) | Out-Null
+    if ($namesManufacturer.ShortName -ne 'Edit Maker' -or $namesPowder.ShortName -ne 'Edit Powder' -or
+        -not $namesData.Preferences.UseShortNames) {
+        throw 'Short-name dialog did not save its edited values and display preference'
+    }
+} finally { $form.Dispose() }
+$batchMaker = New-Object ReloadersWorkShop.cManufacturer
+$batchMaker.Name = 'Batch Editor'
+$batchMaker.ShortName = 'BE'
+$batchAmmo = New-Object ReloadersWorkShop.cAmmo($false)
+$batchAmmo.Manufacturer = $batchMaker
+$batchAmmo.PartNumber = 'Batch 123'
+$batchAmmo.ShortName = 'Practice'
+$item = New-Object System.Windows.Forms.ListViewItem('BE')
+$item.SubItems.Add('Practice') | Out-Null
+$item.Tag = $batchAmmo
+$staticFlags = [Reflection.BindingFlags]'Static,NonPublic'
+$itemArgs = [object[]]::new(1)
+$itemArgs[0] = $item.PSObject.BaseObject
+if (-not [ReloadersWorkShop.cListView].GetMethod('IsBatchEditorItem', $staticFlags).Invoke($null, $itemArgs) -or
+    [ReloadersWorkShop.cListView].GetMethod('BatchEditorPartNumber', $staticFlags).Invoke($null, $itemArgs) -ne 'Batch 123') {
+    throw 'Batch links must use ammunition identity rather than short display text'
+}
+
 $types = @{
     'Purchase' = 'Purchase'
     'Add Purchase' = 'Purchase'

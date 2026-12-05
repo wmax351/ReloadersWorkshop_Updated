@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using ReloadersWorkShopLauncher.Properties;
 
@@ -50,6 +52,25 @@ public class cMainForm : Form
 			Font = new Font(Font.FontFamily, 14f, FontStyle.Bold),
 			Location = new Point(250, 300),
 			Size = new Size(300, 30)
+		});
+		string appVersion = typeof(cMainForm).Assembly
+			.GetCustomAttributes(typeof(AssemblyMetadataAttribute), inherit: false)
+			.Cast<AssemblyMetadataAttribute>()
+			.Single(attribute => attribute.Key == "TargetAppVersion").Value;
+		string buildDate = typeof(cMainForm).Assembly
+			.GetCustomAttributes(typeof(AssemblyMetadataAttribute), inherit: false)
+			.Cast<AssemblyMetadataAttribute>()
+			.Single(attribute => attribute.Key == "TargetAppBuildDate").Value;
+		Controls.Add(new Label
+		{
+			Text = $"Version {appVersion}  |  Build date: {buildDate}",
+			AutoSize = false,
+			TextAlign = ContentAlignment.MiddleCenter,
+			BackColor = Color.Black,
+			ForeColor = Color.White,
+			Font = new Font(Font.FontFamily, 10f, FontStyle.Bold),
+			Location = new Point(150, 338),
+			Size = new Size(500, 24)
 		});
 	}
 

@@ -48,6 +48,8 @@ desktop address when the desktop listener is running on the same machine.
 
 ## Pair and sync
 
+The startup screen uses the desktop launcher's workshop background image.
+
 1. In the desktop app, open **Tools > Companion Sync**, enter a phone name,
    choose **Pair / Re-pair**, and copy the displayed 32-character hexadecimal
    secret.
@@ -63,9 +65,20 @@ desktop address when the desktop listener is running on the same machine.
 4. Use **Batches** to view batches and their tests, append notes, or enter
    batch test data including conditions and individual shots. Use
    **Ammunition** to inspect inventory and queue a separate fired-ammo
-   transaction. Each view has a caliber selector; archived batches and
+   transaction. The fired-ammo dialog shows the rounds on hand and accepts
+   rounds fired, a location, and a date. It remembers successfully queued
+   locations on the phone and offers Today and Yesterday date shortcuts.
+   Ammunition linked to a batch shows its bullet, case and
+   powder; unavailable or ambiguous batch details are labeled unavailable.
+   Each view has a caliber selector; archived batches and
    zero-quantity ammunition are hidden by default. Use the switch to show
    them. Filters remain separate for each view while the app is open.
+   The desktop's **Tools > Short Names** editor sets optional manufacturer
+   abbreviations and supply short names. The phone uses them after the next
+   sync and falls back to full descriptions when unavailable; the editor's
+   checkbox separately controls their display in desktop lists. The editor's
+   Save button applies changes to the open desktop data; the usual desktop
+   save and autosave behavior persists them.
 5. Pending changes are saved before transmission, retry with the same
    operation ID, and remain queued until the desktop acknowledges them.
    Conflicts and rejected changes stay visible in **Pending changes**. The user

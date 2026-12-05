@@ -504,14 +504,14 @@ public class cSuppliesListView : cListView
 	public void SetBulletData(ListViewItem Item, cBullet Bullet)
 	{
 		Item.SubItems.Clear();
-		Item.Text = Bullet.Manufacturer.Name;
+		Item.Text = Bullet.Manufacturer.DisplayName(m_DataFiles.Preferences.UseShortNames);
 		Item.Group = Groups[(int)Bullet.FirearmType];
 		Item.Tag = Bullet;
 		if (Bullet.Checked)
 		{
 			Item.Checked = true;
 		}
-		Item.SubItems.Add(Bullet.PartNumber);
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames && !string.IsNullOrWhiteSpace(Bullet.ShortName) ? Bullet.ShortName : Bullet.PartNumber);
 		Item.SubItems.Add(Bullet.Type);
 		Item.SubItems.Add(Bullet.CrossUse ? "Y" : "");
 		Item.SubItems.Add(string.Format(m_strDimensionFormat, cDataFiles.StandardToMetric(Bullet.Diameter, cDataFiles.eDataType.Dimension)));
@@ -568,11 +568,11 @@ public class cSuppliesListView : cListView
 				Case.SmallPrimer = Case.Caliber.SmallPrimer;
 			}
 		}
-		Item.Text = Case.Manufacturer.Name;
+		Item.Text = Case.Manufacturer.DisplayName(m_DataFiles.Preferences.UseShortNames);
 		Item.Checked = Case.Checked;
 		Item.Tag = Case;
 		Item.Group = Groups[(int)Case.FirearmType];
-		Item.SubItems.Add(Case.PartNumber);
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames && !string.IsNullOrWhiteSpace(Case.ShortName) ? Case.ShortName : Case.PartNumber);
 		cCaliber.CurrentFirearmType = Case.Caliber.FirearmType;
 		Item.SubItems.Add(Case.Caliber.ToString());
 		Item.SubItems.Add(Case.SmallPrimer ? "Small" : "Large");
@@ -602,11 +602,11 @@ public class cSuppliesListView : cListView
 	public void SetPowderData(ListViewItem Item, cPowder Powder)
 	{
 		Item.SubItems.Clear();
-		Item.Text = Powder.Manufacturer.Name;
+		Item.Text = Powder.Manufacturer.DisplayName(m_DataFiles.Preferences.UseShortNames);
 		Item.Checked = Powder.Checked;
 		Item.Group = Groups[(int)Powder.FirearmType];
 		Item.Tag = Powder;
-		Item.SubItems.Add(Powder.Model);
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames && !string.IsNullOrWhiteSpace(Powder.ShortName) ? Powder.ShortName : Powder.Model);
 		Item.SubItems.Add(cPowder.ShapeString(Powder.Shape));
 		Item.SubItems.Add(Powder.CrossUse ? "Y" : "");
 		double num = m_DataFiles.SupplyQuantity(Powder);
@@ -633,11 +633,11 @@ public class cSuppliesListView : cListView
 	public void SetPrimerData(ListViewItem Item, cPrimer Primer)
 	{
 		Item.SubItems.Clear();
-		Item.Text = Primer.Manufacturer.Name;
+		Item.Text = Primer.Manufacturer.DisplayName(m_DataFiles.Preferences.UseShortNames);
 		Item.Checked = Primer.Checked;
 		Item.Group = Groups[(int)Primer.FirearmType];
 		Item.Tag = Primer;
-		Item.SubItems.Add(Primer.Model);
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames && !string.IsNullOrWhiteSpace(Primer.ShortName) ? Primer.ShortName : Primer.Model);
 		Item.SubItems.Add(Primer.SizeString);
 		Item.SubItems.Add(Primer.CrossUse ? "Y" : "");
 		Item.SubItems.Add(Primer.Standard ? "Y" : "");

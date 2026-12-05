@@ -406,9 +406,9 @@ public class cListView : ListView
 				return;
 			}
 		}
-		if (args.Header.Text == "Part Number" && args.Item.Text == "Batch Editor")
+		if (args.Header.Text == "Part Number" && IsBatchEditorItem(args.Item))
 		{
-			string text = args.SubItem.Text;
+			string text = BatchEditorPartNumber(args.Item);
 			text = ((text.Length < 7 || !(text.Substring(0, 6) == "Batch ")) ? "" : text.Substring(6));
 			int result = 0;
 			int.TryParse(text, out result);
@@ -549,12 +549,12 @@ public class cListView : ListView
 					return;
 				}
 			}
-			if (columnHeader2.Text == "Part Number" && itemAt.Text == "Batch Editor")
+			if (columnHeader2.Text == "Part Number" && IsBatchEditorItem(itemAt))
 			{
 				Size glyphSize = CheckBoxRenderer.GetGlyphSize(graphics, (!itemAt.Checked) ? CheckBoxState.UncheckedNormal : CheckBoxState.CheckedNormal);
 				if ((num3 == 0 && CheckBoxes && num > 4 + glyphSize.Width && num - 4 - glyphSize.Width - num4 < (int)sizeF.Width) || (num3 == 0 && !CheckBoxes && num > 4 && num - num4 < (int)sizeF.Width) || (num3 != 0 && num > 4 && num - num4 < (int)sizeF.Width))
 				{
-					string text = itemAt.SubItems[1].Text;
+					string text = BatchEditorPartNumber(itemAt);
 					text = ((text.Length < 7 || !(text.Substring(0, 6) == "Batch ")) ? "" : text.Substring(6));
 					int result = 0;
 					int.TryParse(text, out result);
@@ -624,7 +624,7 @@ public class cListView : ListView
 			{
 				Cursor = Cursors.Hand;
 			}
-			if (columnHeader2.Text == "Part Number" && itemAt.Text == "Batch Editor")
+			if (columnHeader2.Text == "Part Number" && IsBatchEditorItem(itemAt))
 			{
 				Size glyphSize = CheckBoxRenderer.GetGlyphSize(graphics, (!itemAt.Checked) ? CheckBoxState.UncheckedNormal : CheckBoxState.CheckedNormal);
 				if ((num3 == 0 && CheckBoxes && num > 4 + glyphSize.Width && num - 4 - glyphSize.Width - num4 < (int)sizeF.Width) || (num3 == 0 && !CheckBoxes && num > 4 && num - num4 < (int)sizeF.Width) || (num3 != 0 && num > 4 && num - num4 < (int)sizeF.Width))
@@ -646,6 +646,16 @@ public class cListView : ListView
 			}
 		}
 		base.OnMouseMove(args);
+	}
+
+	private static bool IsBatchEditorItem(ListViewItem Item)
+	{
+		return Item.Tag is cAmmo ammo ? ammo.Manufacturer?.Name == "Batch Editor" : Item.Text == "Batch Editor";
+	}
+
+	private static string BatchEditorPartNumber(ListViewItem Item)
+	{
+		return Item.Tag is cAmmo ammo ? ammo.PartNumber : Item.SubItems[1].Text;
 	}
 
 	public virtual void Populate()

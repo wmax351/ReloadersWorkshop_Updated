@@ -106,6 +106,43 @@ try {
     $busy = [Delegate]::CreateDelegate([System.Func[bool]], [SyncTestDispatcher].GetMethod('IsBusy'))
     $changed = [System.Action] { }
     $engine = New-Object ReloadersWorkShop.cSyncEngine($data, $state, $dbPath, $save, $busy, $changed)
+    $keyBeforeShortNames = [ReloadersWorkShop.cSyncEngine]::AmmoKey($ammo)
+    $manufacturer.ShortName = 'TM'
+    $ammo.ShortName = 'Compact'
+    $shortSnapshot = $engine.BuildSnapshot()
+    if ($shortSnapshot['ammo'][0]['shortDescription'] -ne 'TM Compact' -or
+        $shortSnapshot['ammo'][0]['description'] -ne $ammo.ToString() -or
+        [ReloadersWorkShop.cSyncEngine]::AmmoKey($ammo) -ne $keyBeforeShortNames) {
+        throw 'Short names changed ammunition identity or snapshot fallback'
+    }
+    $syncBullet = New-Object ReloadersWorkShop.cBullet($false)
+    $syncBullet.Manufacturer = $manufacturer
+    $syncBullet.ShortName = 'Bullet Short'
+    $syncPowder = New-Object ReloadersWorkShop.cPowder($false)
+    $syncPowder.Manufacturer = $manufacturer
+    $syncPowder.Model = 'Powder Full'
+    $syncPrimer = New-Object ReloadersWorkShop.cPrimer($false)
+    $syncPrimer.Manufacturer = $manufacturer
+    $syncPrimer.Model = 'Primer Full'
+    $syncCase = New-Object ReloadersWorkShop.cCase($false)
+    $syncCase.Manufacturer = $manufacturer
+    $syncCase.PartNumber = 'Case Full'
+    $syncCase.Caliber = $caliber
+    $syncLoad = New-Object ReloadersWorkShop.cLoad($false)
+    $syncLoad.Caliber = $caliber
+    $syncLoad.Bullet = $syncBullet
+    $syncLoad.Powder = $syncPowder
+    $syncLoad.Primer = $syncPrimer
+    $syncLoad.Case = $syncCase
+    $batch.Load = $syncLoad
+    $shortBatch = $engine.BuildSnapshot()['batches'][0]
+    if ($shortBatch['shortBullet'] -ne 'TM Bullet Short' -or
+        $shortBatch['shortPowder'] -ne 'TM Powder Full' -or
+        $shortBatch['bullet'] -ne $syncBullet.ToString() -or
+        $shortBatch['shortLoad'] -notmatch 'TM Bullet Short') {
+        throw 'Batch snapshot did not include full and abbreviated component names'
+    }
+    $batch.Load = $null
 
     $invokeOnUi = [Delegate]::CreateDelegate([System.Func[System.Func[string], string]], [SyncTestDispatcher].GetMethod('Invoke'))
     $server = New-Object ReloadersWorkShop.cSyncServer($engine, $state, $invokeOnUi, $busy)

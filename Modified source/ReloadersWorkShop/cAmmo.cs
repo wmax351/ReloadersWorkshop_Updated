@@ -255,6 +255,11 @@ public class cAmmo : cSupply, IComparable
 	public int Append(cAmmo Ammo, bool fCountOnly = false)
 	{
 		int num = 0;
+		if (string.IsNullOrWhiteSpace(ShortName) && !string.IsNullOrWhiteSpace(Ammo.ShortName))
+		{
+			if (!fCountOnly) ShortName = Ammo.ShortName;
+			num++;
+		}
 		if (m_dBallisticCoefficient == 0.0 && Ammo.m_dBallisticCoefficient != 0.0)
 		{
 			if (!fCountOnly)

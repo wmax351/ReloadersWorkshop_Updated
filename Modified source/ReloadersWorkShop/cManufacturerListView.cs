@@ -112,7 +112,7 @@ public class cManufacturerListView : cListView
 	public void SetManufacturerData(ListViewItem Item, cManufacturer Manufacturer)
 	{
 		Item.SubItems.Clear();
-		Item.Text = Manufacturer.Name;
+		Item.Text = Manufacturer.DisplayName(DataFiles.Preferences.UseShortNames);
 		Item.Tag = Manufacturer;
 		Item.SubItems.Add(Manufacturer.Website);
 		Item.SubItems.Add(Manufacturer.Cases ? Manufacturer.HeadStamp : "-");

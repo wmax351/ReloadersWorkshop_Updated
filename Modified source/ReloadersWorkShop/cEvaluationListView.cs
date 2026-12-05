@@ -192,11 +192,11 @@ public class cEvaluationListView : cListView
 				listViewItem.Text = ((test.BatchID != 0) ? $"Batch #{test.BatchID:G0}" : test.Source);
 				listViewItem.Tag = new cEvaluationItem(Load, charge, test);
 				listViewItem.SubItems.Add(Load.Caliber.ToString());
-				listViewItem.SubItems.Add(Load.Bullet.ToString());
-				listViewItem.SubItems.Add(Load.Powder.ToString());
+				listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Bullet.DisplayShortName(Load.Bullet.ToString()) : Load.Bullet.ToString());
+				listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Powder.DisplayShortName(Load.Powder.ToString()) : Load.Powder.ToString());
 				listViewItem.SubItems.Add(string.Format(format, cDataFiles.StandardToMetric(charge.PowderWeight, cDataFiles.eDataType.PowderWeight)));
-				listViewItem.SubItems.Add(Load.Primer.ToShortString());
-				listViewItem.SubItems.Add(Load.Case.ToShortString());
+				listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Primer.DisplayShortName(Load.Primer.ToShortString()) : Load.Primer.ToShortString());
+				listViewItem.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Load.Case.DisplayShortName(Load.Case.ToShortString()) : Load.Case.ToShortString());
 				cBatch cBatch2 = null;
 				if (test.BatchID != 0)
 				{

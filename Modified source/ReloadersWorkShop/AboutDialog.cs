@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -12,6 +13,8 @@ public class AboutDialog : Form
 	private IContainer components;
 
 	private Label VersionLabel;
+
+	private Label BuildDateLabel;
 
 	private Label CopyrightLabel;
 
@@ -25,6 +28,10 @@ public class AboutDialog : Form
 	{
 		InitializeComponent();
 		VersionLabel.Text = ProductName + " - v" + ProductVersion;
+		BuildDateLabel.Text = "Build date: " + typeof(AboutDialog).Assembly
+			.GetCustomAttributes(typeof(AssemblyMetadataAttribute), inherit: false)
+			.Cast<AssemblyMetadataAttribute>()
+			.Single(attribute => attribute.Key == "BuildDate").Value;
 		object[] customAttributes = typeof(AboutDialog).Assembly.GetCustomAttributes(typeof(AssemblyCopyrightAttribute), inherit: true);
 		if (customAttributes.Length != 0)
 		{
@@ -49,6 +56,7 @@ public class AboutDialog : Form
 	private void InitializeComponent()
 	{
 		this.VersionLabel = new System.Windows.Forms.Label();
+		this.BuildDateLabel = new System.Windows.Forms.Label();
 		this.CopyrightLabel = new System.Windows.Forms.Label();
 		this.label1 = new System.Windows.Forms.Label();
 		this.CloseButton = new System.Windows.Forms.Button();
@@ -62,15 +70,22 @@ public class AboutDialog : Form
 		this.VersionLabel.TabIndex = 0;
 		this.VersionLabel.Text = "Version";
 		this.VersionLabel.TextAlign = System.Drawing.ContentAlignment.TopCenter;
+		this.BuildDateLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
+		this.BuildDateLabel.Location = new System.Drawing.Point(12, 49);
+		this.BuildDateLabel.Name = "BuildDateLabel";
+		this.BuildDateLabel.Size = new System.Drawing.Size(501, 23);
+		this.BuildDateLabel.TabIndex = 5;
+		this.BuildDateLabel.Text = "Build date";
+		this.BuildDateLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.CopyrightLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
-		this.CopyrightLabel.Location = new System.Drawing.Point(12, 66);
+		this.CopyrightLabel.Location = new System.Drawing.Point(12, 80);
 		this.CopyrightLabel.Name = "CopyrightLabel";
 		this.CopyrightLabel.Size = new System.Drawing.Size(501, 23);
 		this.CopyrightLabel.TabIndex = 1;
 		this.CopyrightLabel.Text = "Copyright © 2016, Kevin S. Beebe";
 		this.CopyrightLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.label1.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
-		this.label1.Location = new System.Drawing.Point(12, 94);
+		this.label1.Location = new System.Drawing.Point(12, 108);
 		this.label1.Name = "label1";
 		this.label1.Size = new System.Drawing.Size(501, 23);
 		this.label1.TabIndex = 2;
@@ -101,6 +116,7 @@ public class AboutDialog : Form
 		base.Controls.Add(this.CloseButton);
 		base.Controls.Add(this.label1);
 		base.Controls.Add(this.CopyrightLabel);
+		base.Controls.Add(this.BuildDateLabel);
 		base.Controls.Add(this.VersionLabel);
 		base.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Fixed3D;
 		base.MaximizeBox = false;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace ReloadersWorkShop.Companion;
@@ -21,6 +22,14 @@ internal sealed class CompanionState
 	public string Status { get; set; } = "Enter the desktop address and pairing secret, then sync.";
 
 	public bool IsPaused { get; set; }
+
+	public List<string> FiringLocations { get; set; } = new();
+
+	public void RememberFiringLocation(string Location)
+	{
+		FiringLocations.RemoveAll(item => string.Equals(item, Location, StringComparison.OrdinalIgnoreCase));
+		FiringLocations.Insert(0, Location);
+	}
 }
 
 internal sealed class PendingOperation
@@ -91,15 +100,42 @@ internal sealed class BatchSnapshot
 
 	public string Load { get; set; } = "";
 
+	public string ShortLoad { get; set; } = "";
+
 	public string Caliber { get; set; } = "";
 
 	public string Bullet { get; set; } = "";
 
+	public string ShortBullet { get; set; } = "";
+
 	public string Powder { get; set; } = "";
+
+	public string ShortPowder { get; set; } = "";
 
 	public string Primer { get; set; } = "";
 
+	public string ShortPrimer { get; set; } = "";
+
 	public string Case { get; set; } = "";
+
+	public string ShortCase { get; set; } = "";
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayLoad => PreferShort(ShortLoad, Load);
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayBullet => PreferShort(ShortBullet, Bullet);
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayPowder => PreferShort(ShortPowder, Powder);
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayPrimer => PreferShort(ShortPrimer, Primer);
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayCase => PreferShort(ShortCase, Case);
+
+	private static string PreferShort(string Short, string Full) => string.IsNullOrWhiteSpace(Short) ? Full : Short;
 
 	public string Firearm { get; set; } = "";
 
@@ -149,6 +185,11 @@ internal sealed class AmmoSnapshot
 
 	public string Description { get; set; } = "";
 
+	public string ShortDescription { get; set; } = "";
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string DisplayDescription => string.IsNullOrWhiteSpace(ShortDescription) ? Description : ShortDescription;
+
 	public string Caliber { get; set; } = "";
 
 	public string Manufacturer { get; set; } = "";
@@ -166,6 +207,61 @@ internal sealed class AmmoSnapshot
 	public double OnHand { get; set; }
 
 	public bool CanRecord { get; set; }
+}
+
+internal static class FiredAmmoEntry
+{
+	public static JsonObject CreatePayload(AmmoSnapshot Ammo, string? QuantityText, string? Location, DateTime Date)
+	{
+		if (!int.TryParse(QuantityText, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity) ||
+			quantity < 1 || quantity > 1_000_000 || quantity > Ammo.OnHand)
+		{
+			double max = Math.Min(1_000_000, Math.Max(0, Math.Floor(Ammo.OnHand)));
+			throw new FormatException($"Enter a whole number from 1 to {max:N0}.");
+		}
+		string location = Location?.Trim() ?? "";
+		if (location.Length == 0 || location.Length > 100)
+		{
+			throw new FormatException("Enter a firing location of up to 100 characters.");
+		}
+		return new JsonObject
+		{
+			["ammoKey"] = Ammo.Key,
+			["quantity"] = quantity,
+			["location"] = location,
+			["date"] = Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+		};
+	}
+}
+
+internal sealed class AmmoCard
+{
+	private readonly BatchSnapshot? m_Batch;
+
+	public AmmoSnapshot Ammo { get; }
+
+	public string Bullet => Display(m_Batch?.DisplayBullet);
+
+	public string Case => Display(m_Batch?.DisplayCase);
+
+	public string Powder => Display(m_Batch?.DisplayPowder);
+
+	private AmmoCard(AmmoSnapshot Ammo, BatchSnapshot? Batch)
+	{
+		this.Ammo = Ammo;
+		m_Batch = Batch;
+	}
+
+	private static string Display(string? Value) => string.IsNullOrWhiteSpace(Value) ? "Unavailable" : Value;
+
+	public static List<AmmoCard> Create(IEnumerable<AmmoSnapshot> Ammo, IEnumerable<BatchSnapshot> Batches)
+	{
+		Dictionary<int, BatchSnapshot> batches = Batches.GroupBy(batch => batch.Id)
+			.Where(group => group.Key > 0 && group.Count() == 1)
+			.ToDictionary(group => group.Key, group => group.Single());
+		return Ammo.Select(ammo => new AmmoCard(ammo,
+			ammo.Reload && batches.TryGetValue(ammo.BatchId, out BatchSnapshot? batch) ? batch : null)).ToList();
+	}
 }
 
 internal static class SnapshotFilters

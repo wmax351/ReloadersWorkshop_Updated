@@ -115,7 +115,7 @@ public class cBatchListView : cListView
 		Item.SubItems.Add((Batch.BatchTest != null) ? "Y" : "");
 		Item.SubItems.Add(Batch.Load.Caliber.ToString());
 		Item.SubItems.Add($"{Batch.NumRounds:N0}");
-		Item.SubItems.Add(Batch.Load.Bullet.ToWeightString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Batch.Load.Bullet.DisplayShortName(Batch.Load.Bullet.ToWeightString()) : Batch.Load.Bullet.ToWeightString());
 		bool flag = false;
 		foreach (cCharge charge in Batch.Load.ChargeList)
 		{
@@ -134,9 +134,9 @@ public class cBatchListView : cListView
 			text += "C";
 		}
 		text += " {1} of {2}";
-		Item.SubItems.Add(string.Format(text, cDataFiles.StandardToMetric(Batch.PowderWeight, cDataFiles.eDataType.PowderWeight), cDataFiles.MetricString(cDataFiles.eDataType.PowderWeight), Batch.Load.Powder.ToString()));
-		Item.SubItems.Add(Batch.Load.Primer.ToString());
-		Item.SubItems.Add(Batch.Load.Case.ToShortString());
+		Item.SubItems.Add(string.Format(text, cDataFiles.StandardToMetric(Batch.PowderWeight, cDataFiles.eDataType.PowderWeight), cDataFiles.MetricString(cDataFiles.eDataType.PowderWeight), m_DataFiles.Preferences.UseShortNames ? Batch.Load.Powder.DisplayShortName(Batch.Load.Powder.ToString()) : Batch.Load.Powder.ToString()));
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Batch.Load.Primer.DisplayShortName(Batch.Load.Primer.ToString()) : Batch.Load.Primer.ToString());
+		Item.SubItems.Add(m_DataFiles.Preferences.UseShortNames ? Batch.Load.Case.DisplayShortName(Batch.Load.Case.ToShortString()) : Batch.Load.Case.ToShortString());
 		if (Batch.Firearm != null)
 		{
 			Item.SubItems.Add(Batch.Firearm.ToString());
