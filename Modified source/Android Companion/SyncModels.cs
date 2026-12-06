@@ -23,12 +23,32 @@ internal sealed class CompanionState
 
 	public bool IsPaused { get; set; }
 
+	public string AutomaticSyncWifi { get; set; } = "";
+
+	public bool AutomaticSyncBlocked { get; set; }
+
 	public List<string> FiringLocations { get; set; } = new();
 
 	public void RememberFiringLocation(string Location)
 	{
 		FiringLocations.RemoveAll(item => string.Equals(item, Location, StringComparison.OrdinalIgnoreCase));
 		FiringLocations.Insert(0, Location);
+	}
+}
+
+internal static class AutomaticSyncPolicy
+{
+	public static string? BlockReason(CompanionState State, string? CurrentWifi)
+	{
+		if (State.AutomaticSyncBlocked)
+			return "Automatic sync paused after a failure. Use Sync now to retry.";
+		if (string.IsNullOrWhiteSpace(State.AutomaticSyncWifi))
+			return "Set a Wi-Fi network in Sync settings to enable automatic sync.";
+		if (string.IsNullOrEmpty(CurrentWifi))
+			return "Automatic sync needs the designated Wi-Fi and location permission.";
+		if (!string.Equals(State.AutomaticSyncWifi, CurrentWifi, StringComparison.Ordinal))
+			return "Automatic sync is waiting for the designated Wi-Fi.";
+		return null;
 	}
 }
 

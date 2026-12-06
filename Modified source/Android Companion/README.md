@@ -27,7 +27,8 @@ The debug APK is written under
 This machine has the Android emulator and an API 36 x86-64 virtual device
 named `RWS_API_36`, configured with the Pixel 7 profile (1080 x 2400, 420 dpi).
 Hardware-keyboard input is enabled in the AVD configuration. Restart the
-emulator after changing that setting. Start it from PowerShell:
+emulator after changing that setting. Double-click `Start Android Emulator.cmd`
+in this directory, or start it from PowerShell:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd RWS_API_36
@@ -35,7 +36,10 @@ emulator after changing that setting. Start it from PowerShell:
 ```
 
 Wait for Android to finish booting before installing the app. For a debug APK
-that can be installed directly with `adb`, include the assemblies in the APK:
+that can be installed directly with `adb`, double-click
+`Build and Install APK.cmd` in this directory. It builds a self-contained
+debug APK and installs it on the running `RWS_API_36` emulator without
+clearing its existing app data. Alternatively, run:
 
 ```powershell
 dotnet build "Modified source\Android Companion\ReloadersWorkShop.Companion.csproj" -f net10.0-android -p:EmbedAssembliesIntoApk=true
@@ -57,7 +61,10 @@ The startup screen uses the desktop launcher's workshop background image.
    the same trusted private network. Use the desktop IPv4 address shown in its
    sync window and TCP port `47831`.
 3. In the Android app, open **Sync settings** from the top menu, enter that
-   address, port and pairing secret, and choose **Save and close**. Then tap
+   address, port and pairing secret, and choose **Save and close**. Optionally
+   enter the exact Wi-Fi network name for automatic sync. Android requires
+   location permission and enabled location services to identify Wi-Fi; the
+   app uses the permission only to check the network name. Then tap
    **Sync now**. The first successful connection binds the phone to that
    desktop database ID and pairing epoch. Later database or epoch mismatches
    pause synchronization; review pending changes before choosing **Pair
@@ -92,10 +99,12 @@ disabled so the encryption key and pairing data are not copied as an ordinary
 device backup. If secure storage is unavailable or the local encryption key is
 missing, the app reports the problem rather than replacing local data.
 
-The app attempts sync when opened and when Android reports a connectivity
-change; pull-to-refresh and **Sync now** are also available. This is not a
-background service. The listener must be running, and network/firewall
-configuration must permit the phone to connect.
+Automatic sync runs only on the designated Wi-Fi, when the network name can be
+verified. It is also attempted after queueing a change. A failed connection
+pauses automatic attempts until a manual sync succeeds, including across app
+restarts. **Sync now** and pending-change retry remain
+available on any network. This is not a background service. The listener must
+be running, and network/firewall configuration must permit the phone to connect.
 
 The emulator has been boot-verified and the companion has been installed and
 launched on it. Runtime pairing and sync still need end-to-end verification.

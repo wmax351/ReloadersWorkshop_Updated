@@ -86,6 +86,23 @@ public static class AndroidFilterTests
         var state = System.Text.Json.JsonSerializer.Deserialize<CompanionState>("{}")!;
         if (state.FiringLocations.Count != 0)
             throw new Exception("Older saved state must start with an empty location history.");
+        if (AutomaticSyncPolicy.BlockReason(state, "Home") == null)
+            throw new Exception("Automatic sync requires a designated network.");
+        state.AutomaticSyncWifi = "Home";
+        if (AutomaticSyncPolicy.BlockReason(state, null) == null ||
+            AutomaticSyncPolicy.BlockReason(state, "Other") == null ||
+            AutomaticSyncPolicy.BlockReason(state, "home") == null ||
+            AutomaticSyncPolicy.BlockReason(state, "Home") != null)
+            throw new Exception("Automatic sync must require the exact verified Wi-Fi name.");
+        state.AutomaticSyncBlocked = true;
+        var pausedState = System.Text.Json.JsonSerializer.Deserialize<CompanionState>(
+            System.Text.Json.JsonSerializer.Serialize(state))!;
+        if (!pausedState.AutomaticSyncBlocked || pausedState.AutomaticSyncWifi != "Home" ||
+            AutomaticSyncPolicy.BlockReason(pausedState, "Home") == null)
+            throw new Exception("A failed sync must stay paused after restoring saved state.");
+        pausedState.AutomaticSyncBlocked = false;
+        if (AutomaticSyncPolicy.BlockReason(pausedState, "Home") != null)
+            throw new Exception("A successful manual retry should re-enable automatic sync on the designated network.");
         state.RememberFiringLocation("Range A");
         state.RememberFiringLocation("Range B");
         state.RememberFiringLocation("range a");

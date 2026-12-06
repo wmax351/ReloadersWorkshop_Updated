@@ -10,7 +10,7 @@ public partial class MainPage : ContentPage
 
 	private readonly DesktopSyncClient m_SyncClient;
 
-	private readonly Label m_StatusLabel = new() { FontSize = 14 };
+	private readonly Label m_StatusLabel = new() { FontSize = 12, MaxLines = 2 };
 
 	private readonly CollectionView m_Collection = new()
 	{
@@ -19,9 +19,9 @@ public partial class MainPage : ContentPage
 		EmptyView = new Label { Text = "No records to display. Sync with the desktop or adjust the filters.", Padding = 18 }
 	};
 
-	private readonly Button m_BatchesButton = new() { Text = "Batches", HorizontalOptions = LayoutOptions.Fill };
+	private readonly Button m_BatchesButton = new() { Text = "Batches", FontSize = 12, Padding = new Thickness(8, 4), MinimumHeightRequest = 44 };
 
-	private readonly Button m_AmmoButton = new() { Text = "Ammunition", HorizontalOptions = LayoutOptions.Fill };
+	private readonly Button m_AmmoButton = new() { Text = "Ammunition", FontSize = 12, Padding = new Thickness(8, 4), MinimumHeightRequest = 44 };
 
 	private readonly Button m_SyncButton = new() { Text = "Sync now", HorizontalOptions = LayoutOptions.Fill };
 
@@ -73,7 +73,7 @@ public partial class MainPage : ContentPage
 			if (!m_AutoSyncStarted && !string.IsNullOrWhiteSpace(m_State.Host) && !string.IsNullOrWhiteSpace(m_State.PairingSecret))
 			{
 				m_AutoSyncStarted = true;
-				await SyncAsync(fShowErrors: false);
+				await SyncAsync(fManual: false);
 			}
 		}
 		catch (Exception ex)
@@ -93,11 +93,10 @@ public partial class MainPage : ContentPage
 	{
 		Grid root = new()
 		{
-			Padding = new Thickness(14, 8),
-			RowSpacing = 8,
+			Padding = new Thickness(10, 4),
+			RowSpacing = 4,
 			RowDefinitions =
 			{
-				new RowDefinition(GridLength.Auto),
 				new RowDefinition(GridLength.Auto),
 				new RowDefinition(GridLength.Auto),
 				new RowDefinition(GridLength.Auto),
@@ -106,26 +105,23 @@ public partial class MainPage : ContentPage
 			}
 		};
 
-		Label title = new()
-		{
-			Text = "Reloaders Workshop",
-			FontSize = 23,
-			FontAttributes = FontAttributes.Bold
-		};
-		root.Add(title, 0, 0);
-
 		m_SettingsItem.Clicked += OnSettingsClicked;
 		ToolbarItems.Add(m_SettingsItem);
 
-		m_StatusLabel.LineBreakMode = LineBreakMode.WordWrap;
-		root.Add(m_StatusLabel, 0, 1);
+		m_StatusLabel.LineBreakMode = LineBreakMode.TailTruncation;
+		root.Add(m_StatusLabel, 0, 0);
 
-		HorizontalStackLayout navigation = new() { Spacing = 8 };
+		Grid navigation = new()
+		{
+			ColumnSpacing = 5,
+			ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }
+		};
 		m_BatchesButton.Clicked += (_, _) => ShowBatches();
 		m_AmmoButton.Clicked += (_, _) => ShowAmmo();
-		navigation.Children.Add(m_BatchesButton);
-		navigation.Children.Add(m_AmmoButton);
-		root.Add(navigation, 0, 2);
+		navigation.Add(m_BatchesButton, 0);
+		navigation.Add(m_AmmoButton, 1);
+		navigation.Add(m_CaliberPicker, 2);
+		root.Add(navigation, 0, 1);
 
 		m_CaliberPicker.SelectedIndexChanged += (_, _) =>
 		{
@@ -142,26 +138,17 @@ public partial class MainPage : ContentPage
 			else m_HideArchived = args.Value;
 			UpdateRows();
 		};
-		VerticalStackLayout filters = new() { Spacing = 0 };
-		filters.Children.Add(m_CaliberPicker);
-		filters.Children.Add(new HorizontalStackLayout { Spacing = 8, Children = { m_HideSwitch, m_HideLabel } });
-		root.Add(filters, 0, 3);
+		root.Add(new HorizontalStackLayout { Spacing = 4, Children = { m_HideSwitch, m_HideLabel } }, 0, 2);
 
 		m_Collection.ItemTemplate = new DataTemplate(CreateItemView);
-		RefreshView refresh = new() { Content = m_Collection };
-		refresh.Command = new Command(async () =>
-		{
-			try { await SyncAsync(fShowErrors: false); }
-			finally { refresh.IsRefreshing = false; }
-		});
-		root.Add(refresh, 0, 4);
+		root.Add(m_Collection, 0, 3);
 
 		HorizontalStackLayout footer = new() { Spacing = 8 };
 		m_PendingButton.Clicked += OnPendingClicked;
-		m_SyncButton.Clicked += async (_, _) => await SyncAsync(fShowErrors: true);
+		m_SyncButton.Clicked += async (_, _) => await SyncAsync(fManual: true);
 		footer.Children.Add(m_PendingButton);
 		footer.Children.Add(m_SyncButton);
-		root.Add(footer, 0, 5);
+		root.Add(footer, 0, 4);
 		Content = root;
 	}
 
@@ -378,6 +365,7 @@ public partial class MainPage : ContentPage
 		Entry host = new() { Placeholder = "Desktop IPv4 address or host name", Text = state.Host, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
 		Entry port = new() { Placeholder = "47831", Text = state.Port.ToString(CultureInfo.InvariantCulture), Keyboard = Keyboard.Numeric };
 		Entry secret = new() { Placeholder = "32-character pairing secret", Text = state.PairingSecret, IsPassword = true, MaxLength = 32, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
+		Entry wifi = new() { Placeholder = "Exact Wi-Fi network name", Text = state.AutomaticSyncWifi, MaxLength = 32, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
 		ContentPage page = new() { Title = "Sync settings" };
 		Button save = new() { Text = "Save and close" };
 		Button reset = new() { Text = "Pair another desktop" };
@@ -395,15 +383,25 @@ public partial class MainPage : ContentPage
 				await page.DisplayAlertAsync("Pairing not saved", "The pairing secret must be 32 hexadecimal characters.", "OK");
 				return;
 			}
-			string oldHost = state.Host, oldSecret = state.PairingSecret, oldStatus = state.Status;
+			string oldHost = state.Host, oldSecret = state.PairingSecret, oldStatus = state.Status, oldWifi = state.AutomaticSyncWifi;
 			int oldPort = state.Port;
 			save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = false;
 			bool saved = false;
+			bool locationDenied = false;
 			try
 			{
+				string newWifi = wifi.Text ?? "";
+				if (!string.IsNullOrWhiteSpace(newWifi))
+				{
+					PermissionStatus permission = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
+					if (permission != PermissionStatus.Granted)
+						permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+					locationDenied = permission != PermissionStatus.Granted;
+				}
 				state.Host = host.Text?.Trim() ?? "";
 				state.Port = portNumber;
 				state.PairingSecret = newSecret;
+				state.AutomaticSyncWifi = newWifi;
 				state.Status = "Pairing settings saved securely on this device.";
 				await m_Store.SaveAsync(state);
 				saved = true;
@@ -413,11 +411,17 @@ public partial class MainPage : ContentPage
 				state.Host = oldHost;
 				state.Port = oldPort;
 				state.PairingSecret = oldSecret;
+				state.AutomaticSyncWifi = oldWifi;
 				state.Status = oldStatus;
 				await page.DisplayAlertAsync("Pairing not saved", ex.Message, "OK");
 			}
 			finally { save.IsEnabled = reset.IsEnabled = cancel.IsEnabled = true; }
-			if (saved) await Navigation.PopModalAsync();
+			if (saved)
+			{
+				if (locationDenied)
+					await page.DisplayAlertAsync("Automatic sync unavailable", "Android needs location permission and enabled location services to identify Wi-Fi. Manual sync remains available.", "OK");
+				await Navigation.PopModalAsync();
+			}
 		};
 		reset.Clicked += async (_, _) =>
 		{
@@ -458,38 +462,57 @@ public partial class MainPage : ContentPage
 			{
 				Padding = 20, Spacing = 12,
 				Children = { new Label { Text = "Desktop address" }, host, new Label { Text = "TCP port" }, port,
-					new Label { Text = "Pairing secret" }, secret, save, reset, cancel }
+					new Label { Text = "Pairing secret" }, secret,
+					new Label { Text = "Wi-Fi name for automatic sync (optional)" }, wifi,
+					new Label { Text = "Android requires location permission and location services to identify Wi-Fi. Manual sync works on any network.", FontSize = 12 },
+					save, reset, cancel }
 			}
 		};
 		await Navigation.PushModalAsync(new NavigationPage(page));
 	}
 
-	private async void OnConnectivityChanged(object? Sender, ConnectivityChangedEventArgs Args)
+	private void OnConnectivityChanged(object? Sender, ConnectivityChangedEventArgs Args)
 	{
-		if (m_State != null && !string.IsNullOrWhiteSpace(m_State.PairingSecret))
+		MainThread.BeginInvokeOnMainThread(async () =>
 		{
-			await SyncAsync(fShowErrors: false);
-		}
+			if (m_State != null && !string.IsNullOrWhiteSpace(m_State.PairingSecret))
+				await SyncAsync(fManual: false);
+		});
 	}
 
-	private async Task SyncAsync(bool fShowErrors)
+	private async Task SyncAsync(bool fManual)
 	{
 		if (m_State == null || m_Syncing)
 		{
 			return;
 		}
+		bool attempted = false;
 		try
 		{
+			m_Syncing = true;
+			UpdateRows();
 			if (string.IsNullOrWhiteSpace(m_State.PairingSecret))
 			{
 				throw new InvalidOperationException("Enter the pairing secret shown by the desktop in Sync settings.");
 			}
-			m_Syncing = true;
-			UpdateRows();
+			if (!fManual)
+			{
+				string? reason = AutomaticSyncPolicy.BlockReason(m_State,
+					m_State.AutomaticSyncBlocked || string.IsNullOrWhiteSpace(m_State.AutomaticSyncWifi)
+						? null : await CurrentWifi.GetNameAsync());
+				if (reason != null)
+				{
+					m_StatusLabel.Text = reason;
+					return;
+				}
+			}
 			m_StatusLabel.Text = "Connecting to desktop…";
 			m_State.Status = m_StatusLabel.Text;
+			m_State.AutomaticSyncBlocked = true;
 			await m_Store.SaveAsync(m_State);
+			attempted = true;
 			await m_SyncClient.SyncAsync(m_State);
+			m_State.AutomaticSyncBlocked = false;
 			m_State.Status = BuildStatus();
 			m_StatusLabel.Text = m_State.Status;
 			await m_Store.SaveAsync(m_State);
@@ -499,6 +522,7 @@ public partial class MainPage : ContentPage
 		{
 			if (m_State != null)
 			{
+				if (attempted) m_State.AutomaticSyncBlocked = true;
 				m_State.Status = ex.Message;
 				m_StatusLabel.Text = ex.Message;
 				try
@@ -510,7 +534,7 @@ public partial class MainPage : ContentPage
 					m_StatusLabel.Text += "\nCould not save local sync status: " + saveException.Message;
 				}
 			}
-			if (fShowErrors)
+			if (fManual)
 			{
 				await DisplayAlertAsync("Sync did not finish", ex.Message, "OK");
 			}
@@ -540,7 +564,7 @@ public partial class MainPage : ContentPage
 		{
 			return;
 		}
-		await Navigation.PushAsync(new PendingOperationsPage(m_State, m_Store, () => SyncAsync(fShowErrors: true)));
+		await Navigation.PushAsync(new PendingOperationsPage(m_State, m_Store, () => SyncAsync(fManual: true)));
 		UpdateRows();
 	}
 
@@ -637,7 +661,7 @@ public partial class MainPage : ContentPage
 		}
 		m_StatusLabel.Text = m_State.Status;
 		UpdateRows();
-		await SyncAsync(fShowErrors: false);
+		await SyncAsync(fManual: false);
 	}
 
 	private sealed class ArchivedAmmoConverter : IValueConverter
