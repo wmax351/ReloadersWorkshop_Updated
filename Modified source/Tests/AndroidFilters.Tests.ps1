@@ -136,6 +136,98 @@ public static class AndroidFilterTests
             }
             catch (FormatException) { }
         }
+
+        var inventoryState = new CompanionState
+        {
+            Snapshot = new SyncSnapshot
+            {
+                Ammo = new List<AmmoSnapshot> { new() { Key = "linked|ammo", BatchId = 7, OnHand = 10 } }
+            }
+        };
+        var firedOperation = new PendingOperation
+        {
+            Type = "recordFired",
+            BatchId = 7,
+            Payload = new JsonObject
+            {
+                ["ammoKey"] = "linked|ammo",
+                ["quantity"] = 3,
+                ["location"] = "Range A",
+                ["date"] = "2026-12-03"
+            }
+        };
+        inventoryState.Pending.Add(firedOperation);
+        if (!inventoryState.ApplyLocalInventoryDeduction(firedOperation) ||
+            inventoryState.Snapshot.Ammo[0].OnHand != 7 || firedOperation.LocalOnHandDeduction != 3)
+            throw new Exception("Queueing fired ammunition must reduce local on-hand quantity.");
+        var editableAmmo = inventoryState.Snapshot.Ammo[0].WithOnHand(
+            inventoryState.Snapshot.Ammo[0].OnHand + firedOperation.LocalOnHandDeduction);
+        if (editableAmmo.OnHand != 10)
+            throw new Exception("Editing a queued fired change must allow its previous deduction back.");
+        inventoryState.ReleaseLocalInventoryDeduction(firedOperation);
+        if (inventoryState.Snapshot.Ammo[0].OnHand != 10 || firedOperation.LocalOnHandDeduction != 0)
+            throw new Exception("Releasing a local deduction must restore the on-hand quantity.");
+        if (firedOperation.BatchDisplay(inventoryState) != "Batch #7")
+            throw new Exception("Queued fired changes must show their batch number.");
+        var unlinkedOperation = new PendingOperation
+        {
+            Type = "recordFired",
+            Payload = new JsonObject
+            {
+                ["ammoKey"] = "factory",
+                ["quantity"] = 2
+            }
+        };
+        var freshSnapshot = new SyncSnapshot
+        {
+            Ammo = new List<AmmoSnapshot>
+            {
+                new() { Key = "linked|ammo", BatchId = 7, OnHand = 8 },
+                new() { Key = "factory", BatchId = 0, OnHand = 4 }
+            }
+        };
+        var conflictOperation = new PendingOperation
+        {
+            Type = "recordFired",
+            Status = "conflict",
+            Payload = new JsonObject
+            {
+                ["ammoKey"] = "factory",
+                ["quantity"] = 2
+            }
+        };
+        inventoryState.Pending = new List<PendingOperation>
+        {
+            new()
+            {
+                Type = "recordFired",
+                Payload = new JsonObject { ["ammoKey"] = "linked|ammo", ["quantity"] = 3 }
+            },
+            conflictOperation
+        };
+        inventoryState.SetSnapshot(freshSnapshot);
+        if (inventoryState.Snapshot.Ammo[0].OnHand != 5 ||
+            inventoryState.Snapshot.Ammo[1].OnHand != 4 ||
+            inventoryState.Pending[0].LocalOnHandDeduction != 3 ||
+            conflictOperation.LocalOnHandDeduction != 0)
+            throw new Exception("A refreshed snapshot must reapply only still-queued local deductions.");
+        if (inventoryState.Pending[0].BatchDisplay(inventoryState) != "Batch #7")
+            throw new Exception("Queued fired changes must resolve batch numbers from the snapshot.");
+        if (unlinkedOperation.BatchDisplay(inventoryState) != "Batch #0 (unlinked)")
+            throw new Exception("Unlinked queued changes must state that no batch is linked.");
+        var pendingNote = new PendingOperation
+        {
+            Type = "addBatchNote",
+            BatchId = 12,
+            Payload = new JsonObject { ["batchId"] = 12, ["text"] = "Note" }
+        };
+        if (pendingNote.BatchDisplay(inventoryState) != "Batch #12")
+            throw new Exception("Queued batch changes must show their batch number.");
+        var persistedOperation = System.Text.Json.JsonSerializer.Deserialize<PendingOperation>(
+            System.Text.Json.JsonSerializer.Serialize(firedOperation))!;
+        if (persistedOperation.LocalOnHandDeduction != 0 || persistedOperation.Quantity != 3 ||
+            persistedOperation.AmmoKey != "linked|ammo")
+            throw new Exception("Pending-operation inventory metadata must round-trip through saved state.");
     }
 }
 '@

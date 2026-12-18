@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -10,27 +11,99 @@ public partial class cMainForm
 	private FlowLayoutPanel m_BatchBulkPanel;
 	private FlowLayoutPanel m_AmmoBulkPanel;
 	private FlowLayoutPanel m_LoadArchivePanel;
+	private readonly List<Button> m_SyncToggleButtons = new List<Button>();
 
 	private static FlowLayoutPanel NewActionPanel(int y)
 	{
 		return new FlowLayoutPanel
 		{
 			Location = new Point(6, y),
-			Size = new Size(900, 30),
+			Size = new Size(1300, 30),
 			WrapContents = false
 		};
 	}
 
-	private static void AddAction(FlowLayoutPanel panel, string text, EventHandler action)
+	private static Button AddAction(FlowLayoutPanel panel, string text, EventHandler action)
 	{
 		Button button = new Button { Text = text, AutoSize = true, Height = 24 };
 		button.Click += action;
 		panel.Controls.Add(button);
+		return button;
+	}
+
+	private void AddSyncToggleButton(FlowLayoutPanel panel)
+	{
+		Button button = AddAction(panel, "Start Sync", OnSyncToggleClicked);
+		m_SyncToggleButtons.Add(button);
+	}
+
+	private void OnSyncToggleClicked(object sender, EventArgs args)
+	{
+		if (m_SyncServer.IsRunning)
+		{
+			m_SyncServer.Stop();
+			UpdateSyncToggleButtons();
+			return;
+		}
+		if (!m_SyncState.IsPaired)
+		{
+			MessageBox.Show(this, "No phone is paired. Configure pairing in Tools > Companion Sync...", "Companion Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		if (m_SyncState.Paused || !m_SyncState.VerifyDataFile(m_SyncServer.DataFilePath))
+		{
+			UpdateSyncToggleButtons();
+			MessageBox.Show(this, "Sync is paused. Review the database and pair the phone again before syncing.", "Companion Sync", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			return;
+		}
+		try
+		{
+			m_SyncServer.Start(cSyncServer.DefaultPort);
+			UpdateSyncToggleButtons();
+		}
+		catch (Exception ex)
+		{
+			UpdateSyncToggleButtons();
+			MessageBox.Show(this, "The sync listener could not start: " + ex.Message, "Companion Sync", MessageBoxButtons.OK, MessageBoxIcon.Error);
+		}
+	}
+
+	private void OnSyncServerStatus(string message)
+	{
+		if (IsDisposed || Disposing)
+		{
+			return;
+		}
+		if (InvokeRequired)
+		{
+			try
+			{
+				BeginInvoke(new Action(UpdateSyncToggleButtons));
+			}
+			catch (InvalidOperationException)
+			{
+			}
+			return;
+		}
+		UpdateSyncToggleButtons();
+	}
+
+	private void UpdateSyncToggleButtons()
+	{
+		bool running = m_SyncServer != null && m_SyncServer.IsRunning;
+		foreach (Button button in m_SyncToggleButtons)
+		{
+			if (!button.IsDisposed)
+			{
+				button.Text = running ? "Stop Sync" : "Start Sync";
+			}
+		}
 	}
 
 	private void InitializeBatchBulkControls()
 	{
 		m_BatchBulkPanel = NewActionPanel(BatchFiltersGroupBox.Bottom + 3);
+		AddSyncToggleButton(m_BatchBulkPanel);
 		AddAction(m_BatchBulkPanel, "Check all batches", (sender, args) =>
 		{
 			foreach (cBatch batch in m_DataFiles.BatchList) batch.Checked = true;
@@ -48,6 +121,7 @@ public partial class cMainForm
 	private void InitializeAmmoBulkControls()
 	{
 		m_AmmoBulkPanel = NewActionPanel(AmmoPrintOptionsGroupBox.Bottom + 3);
+		AddSyncToggleButton(m_AmmoBulkPanel);
 		AddAction(m_AmmoBulkPanel, "Check all ammo", (sender, args) =>
 		{
 			foreach (cAmmo ammo in m_DataFiles.AmmoList) ammo.Checked = true;

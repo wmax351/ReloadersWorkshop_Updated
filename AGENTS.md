@@ -33,6 +33,15 @@ See `plan.md` for the Android companion/desktop sync plan and status.
   The companion was installed and launched on it; pairing/sync remain unverified.
   See the Android companion README for install instructions and the host address `10.0.2.2`.
 
+## Versioning and installer
+
+- Whenever updating and building the desktop app, increment `Modified source\Properties\AssemblyInfo.cs`
+  (`AssemblyFileVersion`, `AssemblyVersion`, `BuildDate`) and the launcher's matching
+  `Modified source\Launcher\Properties\AssemblyInfo.cs` (`AssemblyFileVersion`, `AssemblyVersion`,
+  `TargetAppVersion`, `TargetAppBuildDate`).
+- After building the desktop app and launcher, refresh `Modified source\Installer\Package\Payload`
+  and regenerate `Modified source\Installer\ReloadersWorkShop-Modified-UserProfile-Setup.zip`.
+
 ## Status
 
 The Android companion implements pairing, sync, data screens and an offline queue;

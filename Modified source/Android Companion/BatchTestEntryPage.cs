@@ -49,18 +49,22 @@ internal sealed class BatchTestEntryPage : ContentPage
 
 	public JsonObject? Test { get; private set; }
 
-	public BatchTestEntryPage(int MaxRounds, string DefaultFirearm, IEnumerable<string> Firearms)
+	public BatchTestEntryPage(int MaxRounds, string DefaultFirearm, IEnumerable<string> Firearms, JsonObject? ExistingTest = null)
 	{
 		m_MaxRounds = MaxRounds;
-		Title = "Batch Test";
+		Title = ExistingTest == null ? "Batch Test" : "Edit Batch Test";
 		m_Firearm.ItemsSource = Firearms.ToList();
-		if (!string.IsNullOrWhiteSpace(DefaultFirearm) && m_Firearm.ItemsSource is IList<string> items)
+		if (ExistingTest == null && !string.IsNullOrWhiteSpace(DefaultFirearm) && m_Firearm.ItemsSource is IList<string> items)
 		{
 			int index = items.IndexOf(DefaultFirearm);
 			if (index >= 0)
 			{
 				m_Firearm.SelectedIndex = index;
 			}
+		}
+		if (ExistingTest != null)
+		{
+			LoadExisting(ExistingTest);
 		}
 		ScrollView scroll = new()
 		{
@@ -79,11 +83,96 @@ internal sealed class BatchTestEntryPage : ContentPage
 					new Label { Text = "Summary", FontAttributes = FontAttributes.Bold },
 					m_BestGroup, m_BestGroupRange, m_MeanVelocity, m_StdDev, m_ExtremeSpread,
 					m_Notes, m_Shots,
-					new Button { Text = "Save to pending changes", Command = new Command(SaveTest) }
+					new Button { Text = ExistingTest == null ? "Save to pending changes" : "Save changes", Command = new Command(SaveTest) }
 				}
 			}
 		};
 		Content = scroll;
+	}
+
+	private void LoadExisting(JsonObject ExistingTest)
+	{
+		if (DateTime.TryParseExact(GetText(ExistingTest, "testDate"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+		{
+			m_Date.Date = date.Date;
+		}
+		string firearm = GetText(ExistingTest, "firearm");
+		if (!string.IsNullOrWhiteSpace(firearm) && m_Firearm.ItemsSource is IList<string> items)
+		{
+			int index = items.IndexOf(firearm);
+			if (index < 0)
+			{
+				items.Add(firearm);
+				index = items.Count - 1;
+			}
+			m_Firearm.SelectedIndex = index;
+		}
+		m_Location.Text = GetText(ExistingTest, "location");
+		m_Rounds.Text = GetNumber(ExistingTest, "numRounds");
+		m_Suppressed.IsToggled = GetBool(ExistingTest, "suppressed");
+		m_Temperature.Text = GetNumber(ExistingTest, "temperature");
+		m_Altitude.Text = GetNumber(ExistingTest, "altitude");
+		m_Pressure.Text = GetNumber(ExistingTest, "pressure");
+		m_Humidity.Text = GetNumber(ExistingTest, "humidity");
+		m_WindSpeed.Text = GetNumber(ExistingTest, "windSpeed");
+		m_WindDirection.Text = GetNumber(ExistingTest, "windDirection");
+		m_BestGroup.Text = GetNumber(ExistingTest, "bestGroup");
+		m_BestGroupRange.Text = GetNumber(ExistingTest, "bestGroupRange");
+		m_MeanVelocity.Text = GetNumber(ExistingTest, "manualMeanVelocity");
+		m_StdDev.Text = GetNumber(ExistingTest, "manualStdDev");
+		m_ExtremeSpread.Text = GetNumber(ExistingTest, "manualExtremeSpread");
+		m_Notes.Text = GetText(ExistingTest, "notes");
+		if (ExistingTest["shots"] is JsonArray shots)
+		{
+			m_Shots.Text = string.Join("\n", shots.OfType<JsonObject>().Select(FormatShot));
+		}
+	}
+
+	private static string FormatShot(JsonObject Shot)
+	{
+		string velocity = GetNumber(Shot, "muzzleVelocity");
+		string pressure = GetNumber(Shot, "pressure");
+		if (pressure.Length == 0)
+		{
+			pressure = "0";
+		}
+		bool misfire = GetBool(Shot, "misfire");
+		bool squib = GetBool(Shot, "squib");
+		if (squib)
+		{
+			return $"{velocity},{pressure},{misfire.ToString().ToLowerInvariant()},true";
+		}
+		if (misfire)
+		{
+			return $"{velocity},{pressure},true";
+		}
+		return pressure == "0" ? velocity : $"{velocity},{pressure}";
+	}
+
+	private static string GetText(JsonObject Source, string Key)
+	{
+		return Source[Key] is JsonValue value && value.TryGetValue<string>(out string? text) ? text : "";
+	}
+
+	private static string GetNumber(JsonObject Source, string Key)
+	{
+		if (Source[Key] is JsonValue value)
+		{
+			if (value.TryGetValue<int>(out int integer))
+			{
+				return integer.ToString(CultureInfo.InvariantCulture);
+			}
+			if (value.TryGetValue<double>(out double number))
+			{
+				return number.ToString(CultureInfo.InvariantCulture);
+			}
+		}
+		return "";
+	}
+
+	private static bool GetBool(JsonObject Source, string Key)
+	{
+		return Source[Key] is JsonValue value && value.TryGetValue<bool>(out bool flag) && flag;
 	}
 
 	private async void SaveTest()

@@ -596,7 +596,10 @@ public partial class MainPage : ContentPage
 			return;
 		}
 		BatchTestEntryPage page = new(Batch.NumRounds, Batch.Firearm, m_State.Snapshot.Firearms);
+		TaskCompletionSource<bool> closed = new();
+		page.Disappearing += (_, _) => closed.TrySetResult(true);
 		await Navigation.PushModalAsync(new NavigationPage(page));
+		await closed.Task;
 		if (page.Test != null)
 		{
 			await QueueOperationAsync("addBatchTest", Batch.Id, new JsonObject
@@ -615,7 +618,7 @@ public partial class MainPage : ContentPage
 			return;
 		}
 		FiredAmmoEntryPage page = new(Ammo, m_State.FiringLocations,
-			payload => QueueOperationAsync("recordFired", 0, payload));
+			payload => QueueOperationAsync("recordFired", Ammo.BatchId, payload));
 		await Navigation.PushModalAsync(new NavigationPage(page));
 	}
 
@@ -645,6 +648,7 @@ public partial class MainPage : ContentPage
 		if (Type == "recordFired")
 		{
 			m_State.RememberFiringLocation(Payload["location"]!.GetValue<string>());
+			m_State.ApplyLocalInventoryDeduction(operation);
 		}
 		try
 		{
@@ -652,6 +656,7 @@ public partial class MainPage : ContentPage
 		}
 		catch (Exception ex)
 		{
+			m_State.ReleaseLocalInventoryDeduction(operation);
 			m_State.Pending.Remove(operation);
 			m_State.FiringLocations = previousLocations;
 			m_State.Status = m_StatusLabel.Text = "The change could not be saved to the encrypted queue: " + ex.Message;

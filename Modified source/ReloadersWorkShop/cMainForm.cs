@@ -7689,6 +7689,7 @@ public partial class cMainForm : Form
 		{
 			DataFilePath = syncDataFilePath
 		};
+		m_SyncServer.Status += OnSyncServerStatus;
 		m_CompanionSyncMenuItem = new ToolStripMenuItem("&Companion Sync...");
 		ToolsMenuItem.DropDownItems.Add(new ToolStripSeparator());
 		ToolStripMenuItem shortNamesMenuItem = new ToolStripMenuItem("Short &Names...");

@@ -34,6 +34,53 @@ internal sealed class CompanionState
 		FiringLocations.RemoveAll(item => string.Equals(item, Location, StringComparison.OrdinalIgnoreCase));
 		FiringLocations.Insert(0, Location);
 	}
+
+	public AmmoSnapshot? FindAmmo(string Key) => Snapshot?.Ammo.FirstOrDefault(ammo => ammo.Key == Key);
+
+	public void SetSnapshot(SyncSnapshot NewSnapshot)
+	{
+		foreach (PendingOperation operation in Pending)
+		{
+			operation.LocalOnHandDeduction = 0;
+		}
+		Snapshot = NewSnapshot;
+		foreach (PendingOperation operation in Pending.Where(operation => operation.Type == "recordFired" &&
+			operation.Status is "queued" or "error" or "busy").ToList())
+		{
+			ApplyLocalInventoryDeduction(operation);
+		}
+	}
+
+	public bool ApplyLocalInventoryDeduction(PendingOperation Operation)
+	{
+		if (Operation.Type != "recordFired" || Operation.LocalOnHandDeduction != 0)
+		{
+			return false;
+		}
+		int quantity = Operation.Quantity;
+		AmmoSnapshot? ammo = FindAmmo(Operation.AmmoKey);
+		if (quantity <= 0 || ammo == null)
+		{
+			return false;
+		}
+		ammo.OnHand -= quantity;
+		Operation.LocalOnHandDeduction = quantity;
+		return true;
+	}
+
+	public void ReleaseLocalInventoryDeduction(PendingOperation Operation)
+	{
+		if (Operation.LocalOnHandDeduction == 0)
+		{
+			return;
+		}
+		AmmoSnapshot? ammo = FindAmmo(Operation.AmmoKey);
+		if (ammo != null)
+		{
+			ammo.OnHand += Operation.LocalOnHandDeduction;
+		}
+		Operation.LocalOnHandDeduction = 0;
+	}
 }
 
 internal static class AutomaticSyncPolicy
@@ -68,7 +115,56 @@ internal sealed class PendingOperation
 
 	public string Reason { get; set; } = "";
 
+	public int LocalOnHandDeduction { get; set; }
+
 	public JsonObject Payload { get; set; } = new();
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public string AmmoKey => Payload["ammoKey"] is JsonValue value && value.TryGetValue<string>(out string? key) ? key : "";
+
+	[System.Text.Json.Serialization.JsonIgnore]
+	public int Quantity
+	{
+		get
+		{
+			if (Payload["quantity"] is JsonValue value)
+			{
+				if (value.TryGetValue<int>(out int quantity))
+				{
+					return quantity;
+				}
+				if (value.TryGetValue<double>(out double number) && number == Math.Floor(number) &&
+					number >= int.MinValue && number <= int.MaxValue)
+				{
+					return (int)number;
+				}
+			}
+			return 0;
+		}
+	}
+
+	public int ResolveBatchId(CompanionState State)
+	{
+		if (BatchId > 0)
+		{
+			return BatchId;
+		}
+		if (Type == "recordFired")
+		{
+			AmmoSnapshot? ammo = State.FindAmmo(AmmoKey);
+			if (ammo != null)
+			{
+				return ammo.BatchId;
+			}
+		}
+		return 0;
+	}
+
+	public string BatchDisplay(CompanionState State)
+	{
+		int batchId = ResolveBatchId(State);
+		return batchId > 0 ? $"Batch #{batchId}" : "Batch #0 (unlinked)";
+	}
 
 	public JsonObject ToWireObject()
 	{
@@ -227,6 +323,25 @@ internal sealed class AmmoSnapshot
 	public double OnHand { get; set; }
 
 	public bool CanRecord { get; set; }
+
+	public AmmoSnapshot WithOnHand(double OnHand)
+	{
+		return new AmmoSnapshot
+		{
+			Key = Key,
+			Description = Description,
+			ShortDescription = ShortDescription,
+			Caliber = Caliber,
+			Manufacturer = Manufacturer,
+			PartNumber = PartNumber,
+			Type = Type,
+			BatchId = BatchId,
+			Reload = Reload,
+			Archived = Archived,
+			OnHand = OnHand,
+			CanRecord = CanRecord
+		};
+	}
 }
 
 internal static class FiredAmmoEntry

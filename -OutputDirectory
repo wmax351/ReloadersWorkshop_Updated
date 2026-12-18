@@ -1,0 +1,13 @@
+Required build output missing: 
+D:\ReloadersWorkshop-Public\Original App\Pdfium
+At D:\ReloadersWorkshop-Public\Modified 
+source\Installer\BuildPackage.ps1:15 char:52
++ ... Path $required)) { throw "Required build output 
+missing: $required" }
++                        
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Required  
+   build ...inal App\Pdfium:String) [], RuntimeException
+    + FullyQualifiedErrorId : Required build output missin 
+   g: D:\ReloadersWorkshop-Public\Original App\Pdfium
+ 

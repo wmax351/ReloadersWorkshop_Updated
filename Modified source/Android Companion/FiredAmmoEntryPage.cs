@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace ReloadersWorkShop.Companion;
@@ -16,13 +17,40 @@ internal sealed class FiredAmmoEntryPage : ContentPage
 
 	private readonly Button m_Save = new() { Text = "Queue fired ammunition" };
 
-	public FiredAmmoEntryPage(AmmoSnapshot Ammo, IEnumerable<string> Locations, Func<JsonObject, Task> Queue)
+	public FiredAmmoEntryPage(AmmoSnapshot Ammo, IEnumerable<string> Locations, Func<JsonObject, Task> Queue, JsonObject? ExistingPayload = null)
 	{
 		m_Ammo = Ammo;
 		m_Queue = Queue;
-		Title = "Record fired ammunition";
+		Title = ExistingPayload == null ? "Record fired ammunition" : "Edit fired ammunition";
+		m_Save.Text = ExistingPayload == null ? "Queue fired ammunition" : "Save changes";
+		if (ExistingPayload != null)
+		{
+			if (ExistingPayload["quantity"] is JsonValue quantityValue)
+			{
+				if (quantityValue.TryGetValue<int>(out int quantity))
+				{
+					m_Rounds.Text = quantity.ToString(CultureInfo.InvariantCulture);
+				}
+				else if (quantityValue.TryGetValue<double>(out double number))
+				{
+					m_Rounds.Text = number.ToString(CultureInfo.InvariantCulture);
+				}
+			}
+			if (ExistingPayload["location"] is JsonValue locationValue && locationValue.TryGetValue<string>(out string? existingLocation))
+			{
+				m_Location.Text = existingLocation;
+			}
+			if (ExistingPayload["date"] is JsonValue dateValue && dateValue.TryGetValue<string>(out string? existingDate) &&
+				DateTime.TryParseExact(existingDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+			{
+				m_Date.Date = date.Date;
+			}
+		}
 		List<string> locations = Locations.ToList();
-		m_Location.Text = locations.FirstOrDefault() ?? "";
+		if (ExistingPayload == null || string.IsNullOrWhiteSpace(m_Location.Text))
+		{
+			m_Location.Text = locations.FirstOrDefault() ?? "";
+		}
 		Picker previous = new() { Title = "Previous locations", ItemsSource = locations, IsVisible = locations.Count > 0 };
 		previous.SelectedIndexChanged += (_, _) =>
 		{

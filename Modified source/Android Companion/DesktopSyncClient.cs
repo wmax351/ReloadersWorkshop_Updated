@@ -104,7 +104,7 @@ internal sealed class DesktopSyncClient
 
 		SyncSnapshot snapshot = await RequestSnapshotAsync(stream, crypto, State, CancellationToken);
 		await ValidateSnapshotAsync(State, snapshot);
-		State.Snapshot = snapshot;
+		State.SetSnapshot(snapshot);
 		State.Status = $"Connected. Received {snapshot.Batches.Count} batches and {snapshot.Ammo.Count} ammunition records.";
 		await m_Store.SaveAsync(State);
 
@@ -175,6 +175,10 @@ internal sealed class DesktopSyncClient
 						}
 						operation.Status = status is "conflict" or "rejected" or "paused" or "busy" or "error" ? status : "error";
 						operation.Reason = reason;
+						if (operation.Status is "conflict" or "rejected" or "paused")
+						{
+							State.ReleaseLocalInventoryDeduction(operation);
+						}
 					}
 				}
 				if (resultIds.Count != eligible.Count)
@@ -192,7 +196,7 @@ internal sealed class DesktopSyncClient
 		}
 		snapshot = await RequestSnapshotAsync(stream, crypto, State, CancellationToken);
 		await ValidateSnapshotAsync(State, snapshot);
-		State.Snapshot = snapshot;
+		State.SetSnapshot(snapshot);
 		await m_Store.SaveAsync(State);
 		await WriteJsonFrameAsync(stream, crypto, new JsonObject { ["cmd"] = "bye" }, MaxClientFrame, CancellationToken);
 	}

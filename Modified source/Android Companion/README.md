@@ -73,8 +73,10 @@ The startup screen uses the desktop launcher's workshop background image.
    batch test data including conditions and individual shots. Use
    **Ammunition** to inspect inventory and queue a separate fired-ammo
    transaction. The fired-ammo dialog shows the rounds on hand and accepts
-   rounds fired, a location, and a date. It remembers successfully queued
-   locations on the phone and offers Today and Yesterday date shortcuts.
+   rounds fired, a location, and a date. After a fired-ammo change is queued,
+   the on-hand quantity is reduced locally until the desktop snapshot is
+   refreshed. It remembers successfully queued locations on the phone and
+   offers Today and Yesterday date shortcuts.
    Ammunition linked to a batch shows its bullet, case and
    powder; unavailable or ambiguous batch details are labeled unavailable.
    Each view has a caliber selector; archived batches and
@@ -88,9 +90,11 @@ The startup screen uses the desktop launcher's workshop background image.
    save and autosave behavior persists them.
 5. Pending changes are saved before transmission, retry with the same
    operation ID, and remain queued until the desktop acknowledges them.
-   Conflicts and rejected changes stay visible in **Pending changes**. The user
-   can explicitly discard an operation after review; refreshing a snapshot or
-   resetting pairing does not silently delete queued operations.
+   Each pending item shows its batch number (or that it is unlinked) and can be
+   edited before syncing; editing resets it to queued for retry. Conflicts and
+   rejected changes stay visible in **Pending changes**. The user can explicitly
+   discard an operation after review; refreshing a snapshot or resetting pairing
+   does not silently delete queued operations.
 
 The desktop endpoint uses the encrypted framing described in
 `..\Companion Sync Protocol.md`. The phone encrypts its app-private state using

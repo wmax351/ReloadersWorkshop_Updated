@@ -10,14 +10,14 @@ public class cFiredAmmoAnalysisForm : Form
 {
 	private const string Any = "(Any)";
 	private const string Unknown = "(Unknown)";
-	private static readonly string[] Names = { "Caliber", "Bullet", "Case", "Powder", "Primer", "Bullet weight" };
+	private static readonly string[] Names = { "Caliber", "Bullet", "Case", "Powder", "Primer", "Bullet weight", "Batch" };
 	private readonly cDataFiles m_DataFiles;
 	private readonly ComboBox m_Mode = new ComboBox();
 	private readonly ComboBox m_Component = new ComboBox();
 	private readonly DateTimePicker m_Start = new DateTimePicker();
 	private readonly DateTimePicker m_End = new DateTimePicker();
-	private readonly ComboBox[] m_Filters = new ComboBox[6];
-	private readonly CheckBox[] m_Group = new CheckBox[6];
+	private readonly ComboBox[] m_Filters = new ComboBox[Names.Length];
+	private readonly CheckBox[] m_Group = new CheckBox[Names.Length];
 	private readonly DataGridView m_Results = new DataGridView();
 	private readonly Label m_Note = new Label();
 	private bool m_Updating;
@@ -55,10 +55,10 @@ public class cFiredAmmoAnalysisForm : Form
 			new Label { Text = "From:", AutoSize = true, Margin = new Padding(8, 5, 3, 0) }, m_Start,
 			new Label { Text = "Through:", AutoSize = true, Margin = new Padding(8, 5, 3, 0) }, m_End });
 
-		TableLayoutPanel filters = new TableLayoutPanel { Dock = DockStyle.Top, Height = 98, ColumnCount = 6, RowCount = 3, Padding = new Padding(6, 0, 6, 0) };
-		for (int i = 0; i < 6; i++)
+		TableLayoutPanel filters = new TableLayoutPanel { Dock = DockStyle.Top, Height = 98, ColumnCount = Names.Length, RowCount = 3, Padding = new Padding(6, 0, 6, 0) };
+		for (int i = 0; i < Names.Length; i++)
 		{
-			filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6));
+			filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / Names.Length));
 			filters.Controls.Add(new Label { Text = Names[i], AutoSize = true }, i, 0);
 			m_Filters[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
 			m_Group[i] = new CheckBox { Text = "Summarize by", AutoSize = true, Checked = i == 0 };
@@ -93,6 +93,14 @@ public class cFiredAmmoAnalysisForm : Form
 
 	private static string Weight(double weight, bool shotgun) => weight > 0 ? weight.ToString("0.###") + (shotgun ? " oz" : " gr") : Unknown;
 
+	private static string BatchLabel(cBatch batch)
+	{
+		if (batch == null) return Unknown;
+		string label = "Batch #" + batch.BatchID.ToString("N0");
+		if (!string.IsNullOrWhiteSpace(batch.UserID)) label += " (" + batch.UserID.Trim() + ")";
+		return label;
+	}
+
 	private string[] Values(cBatch batch, cAmmo ammo)
 	{
 		cLoad load = batch?.Load;
@@ -102,7 +110,8 @@ public class cFiredAmmoAnalysisForm : Form
 			caliber == null ? Unknown : caliber.Name + " (" + cFirearm.FirearmTypeString(caliber.FirearmType) + ")", Describe(load?.Bullet),
 			Describe(load?.Case), Describe(load?.Powder), Describe(load?.Primer),
 			Weight(load?.Bullet != null ? load.Bullet.Weight : ammo != null ? ammo.BulletWeight : 0,
-				load != null ? load.FirearmType == cFirearm.eFireArmType.Shotgun : ammo != null && ammo.FirearmType == cFirearm.eFireArmType.Shotgun)
+				load != null ? load.FirearmType == cFirearm.eFireArmType.Shotgun : ammo != null && ammo.FirearmType == cFirearm.eFireArmType.Shotgun),
+			BatchLabel(batch)
 		};
 	}
 
@@ -123,7 +132,7 @@ public class cFiredAmmoAnalysisForm : Form
 			}
 			m_Component.Enabled = false;
 			m_Component.SelectedIndex = 0;
-			m_Note.Text = "Fired transactions only. Components are from the currently linked batch, not a historical snapshot; factory or missing batch details are unknown. Previously deleted records cannot be included.";
+			m_Note.Text = "Fired transactions only. Components and batch are from the currently linked batch, not a historical snapshot; factory or missing batch details are unknown. Previously deleted records cannot be included.";
 		}
 		else
 		{
@@ -188,7 +197,7 @@ public class cFiredAmmoAnalysisForm : Form
 		IEnumerable<AnalysisRecord> selected = m_Records.Where(record =>
 			record.Date.Date >= m_Start.Value.Date && record.Date.Date <= m_End.Value.Date &&
 			(m_Component.SelectedIndex <= 0 || record.Kind == (string)m_Component.SelectedItem) &&
-			Enumerable.Range(0, 6).All(i => (string)m_Filters[i].SelectedItem == Any || (string)m_Filters[i].SelectedItem == record.Values[i]));
+			Enumerable.Range(0, Names.Length).All(i => (string)m_Filters[i].SelectedItem == Any || (string)m_Filters[i].SelectedItem == record.Values[i]));
 		var groups = selected.GroupBy(record => string.Concat(new[] { record.Kind, record.Unit }.Concat(dimensions.Select(i => record.Values[i])).Select(value => value.Length + ":" + value)));
 		foreach (var group in groups.OrderBy(group => group.Key))
 		{
